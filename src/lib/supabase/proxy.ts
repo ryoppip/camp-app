@@ -2,9 +2,22 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { isSupabaseConfigured, getSupabaseEnv } from "./env";
 
+/** ログインしなくても開けるページ */
+const PUBLIC_PATHS = ["/", "/login", "/signup"];
+const PUBLIC_PREFIXES = ["/auth/"];
+/** ログイン済みなら /home へ移動させるページ */
+const GUEST_ONLY_PATHS = ["/", "/login", "/signup"];
+
+function isPublic(pathname: string) {
+  return (
+    PUBLIC_PATHS.includes(pathname) ||
+    PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  );
+}
+
 /**
  * リクエストごとに Supabase のセッションを更新し、新しい Cookie をレスポンスに載せる。
- * ログインが必要なページの保護（リダイレクト）は Phase 1 で追加する。
+ * あわせてログイン状態に応じたリダイレクトを行う（楽観的なチェック。最終的な認可は RLS とサーバー側で行う）。
  */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -34,7 +47,33 @@ export async function updateSession(request: NextRequest) {
   });
 
   // createServerClient とこの呼び出しの間に処理を挟まないこと（セッションが切れる原因になる）
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const isLoggedIn = Boolean(data?.claims?.sub);
+
+  const { pathname, search } = request.nextUrl;
+
+  if (!isLoggedIn && !isPublic(pathname)) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.search = `?next=${encodeURIComponent(pathname + search)}`;
+    return redirectWithCookies(loginUrl, response);
+  }
+
+  if (isLoggedIn && GUEST_ONLY_PATHS.includes(pathname)) {
+    const homeUrl = request.nextUrl.clone();
+    homeUrl.pathname = "/home";
+    homeUrl.search = "";
+    return redirectWithCookies(homeUrl, response);
+  }
 
   return response;
+}
+
+/** 更新したセッションの Cookie を引き継いでリダイレクトする */
+function redirectWithCookies(url: URL, from: NextResponse) {
+  const redirect = NextResponse.redirect(url);
+  for (const cookie of from.cookies.getAll()) {
+    redirect.cookies.set(cookie);
+  }
+  return redirect;
 }

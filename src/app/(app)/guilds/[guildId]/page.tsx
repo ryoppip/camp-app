@@ -1,0 +1,126 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+import { Crown, Tent } from "lucide-react";
+import { PageHeading } from "@/components/app/page-heading";
+import { UserAvatar } from "@/components/app/user-avatar";
+import { FormAlert } from "@/components/form/form-parts";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getCurrentUser } from "@/lib/auth";
+import { getGuild } from "@/lib/data/guilds";
+import { InvitePanel } from "./invite-panel";
+
+export const metadata: Metadata = { title: "ギルド" };
+
+type Props = PageProps<"/guilds/[guildId]">;
+
+export default function GuildPage({ params, searchParams }: Props) {
+  return (
+    <Suspense fallback={<GuildSkeleton />}>
+      <GuildContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function GuildContent({ params, searchParams }: Props) {
+  const user = await getCurrentUser();
+  const { guildId } = await params;
+  const query = await searchParams;
+  const guild = await getGuild(guildId, user.id);
+  if (!guild) notFound();
+
+  const isOwner = guild.myRole === "owner";
+
+  return (
+    <>
+      <PageHeading title={guild.name} description={guild.description} backHref="/home" backLabel="ホーム" />
+
+      {query.created && (
+        <div className="-mt-4 mb-6">
+          <FormAlert tone="success">
+            ギルドを作りました。招待キーを送って、仲間を呼びましょう。
+          </FormAlert>
+        </div>
+      )}
+      {query.joined && (
+        <div className="-mt-4 mb-6">
+          <FormAlert tone="success">ギルドに参加しました。</FormAlert>
+        </div>
+      )}
+
+      <section aria-labelledby="villages-heading">
+        <SectionTitle id="villages-heading">村（キャンプ企画）</SectionTitle>
+        <div className="mt-3 rounded-xl border border-dashed border-border bg-card px-5 py-7 text-center">
+          <Tent className="mx-auto size-6 text-forest" aria-hidden />
+          <p className="mt-3 font-medium text-ink">まだ村がありません</p>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            キャンプの企画（村）を作る機能は、もうすぐ使えるようになります。
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="members-heading" className="mt-10">
+        <SectionTitle id="members-heading">
+          メンバー <span className="ml-1 text-ink">{guild.members.length}</span>
+        </SectionTitle>
+        <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card">
+          {guild.members.map((member) => (
+            <li key={member.userId} className="flex items-center gap-3 px-4 py-3">
+              <UserAvatar
+                name={member.displayName}
+                src={member.avatarUrl}
+                seed={member.userId}
+              />
+              <span className="min-w-0 flex-1 truncate text-sm text-ink">
+                {member.displayName}
+                {member.userId === user.id && (
+                  <span className="ml-1 text-xs text-muted-foreground">（あなた）</span>
+                )}
+              </span>
+              {member.role === "owner" && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2 py-0.5 text-xs text-[#5b4a2c]">
+                  <Crown className="size-3" aria-hidden />
+                  オーナー
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="invite-heading" className="mt-10">
+        <SectionTitle id="invite-heading">仲間を招待する</SectionTitle>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          招待リンクを LINE で送るか、招待キーを伝えてください。
+        </p>
+        <div className="mt-3">
+          <InvitePanel
+            guildId={guild.id}
+            guildName={guild.name}
+            initialCode={guild.inviteCode}
+            canRegenerate={isOwner}
+          />
+        </div>
+      </section>
+    </>
+  );
+}
+
+function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h2 id={id} className="text-xs font-medium tracking-widest text-muted-foreground">
+      {children}
+    </h2>
+  );
+}
+
+function GuildSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-hidden>
+      <Skeleton className="h-4 w-16" />
+      <Skeleton className="h-8 w-56" />
+      <Skeleton className="h-32 w-full rounded-xl" />
+      <Skeleton className="h-40 w-full rounded-xl" />
+    </div>
+  );
+}

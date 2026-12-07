@@ -51,8 +51,9 @@
 src/
   app/
     (auth)/login, signup            … ログイン・新規登録
+    page.tsx                        … 未ログイン向けトップページ
     (app)/                          … ログインが必要なエリア（共通ヘッダー）
-      page.tsx                      … ホーム（ギルド一覧）
+      home/                         … ホーム（ギルド一覧）。ログイン済みで / を開くとここへ移動
       guilds/new                    … ギルド作成
       guilds/join                   … 招待キーの入力
       guilds/[guildId]              … ギルド詳細
@@ -65,7 +66,8 @@ src/
         gear/                       … 持ち物・買い出し
         memories/                   … 思い出
       me/                           … マイページ・設定
-    join/[code]                     … 招待リンク（LINE で共有する用）
+      join/[code]                   … 招待リンク（LINE で共有する用）。未ログインならログイン後に戻る
+    auth/callback                   … 確認メール・OAuth からの戻り先
   components/ui                     … shadcn ベースの共通部品
   components/<feature>              … 機能ごとの部品
   lib/supabase/{server,client,middleware}.ts
@@ -97,7 +99,7 @@ supabase/migrations/                … SQL マイグレーション（スキー
 | # | 画面 | パス | 主な要素 | Phase |
 |---|---|---|---|---|
 | 1 | ログイン・新規登録 | `/login` `/signup` | メールでのログイン、表示名の設定 | 1 |
-| 2 | ホーム | `/` | 所属ギルドのカード、進行中の村へのショートカット、作成・参加ボタン | 1 |
+| 2 | ホーム | `/home` | 所属ギルドのカード、進行中の村へのショートカット、作成・参加ボタン | 1 |
 | 3 | ギルド詳細 | `/guilds/[id]` | 説明、メンバー、招待キー・リンク、村一覧（進行中と過去を分けて表示） | 1 |
 | 4 | ギルド作成 | `/guilds/new` | 名前、説明 | 1 |
 | 5 | ギルド参加 | `/guilds/join`, `/join/[code]` | キー入力 → ギルドを確認 → 参加 | 1 |

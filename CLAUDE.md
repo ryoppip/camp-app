@@ -20,6 +20,8 @@ npm run lint         # ESLint
 npm run typecheck    # ルートの型を生成してから tsc --noEmit
 npm run build        # 本番ビルド
 npx shadcn@latest add <component>   # UI 部品の追加（src/components/ui に生成される）
+npm run db:push      # supabase/migrations をクラウドの DB に適用（要 supabase login / link）
+npm run db:types     # DB から型を生成して src/types/database.ts を上書き
 ```
 
 変更後は `npm run lint`、`npm run typecheck`、`npm run build` が通ることを確認してからコミットする。
@@ -31,7 +33,11 @@ src/app/            ページ（App Router）。構成案は docs/DESIGN.md 2.3
 src/components/ui/  shadcn/ui の部品（必要に応じて調整してよい）
 src/lib/supabase/   Supabase クライアント（server.ts / client.ts / proxy.ts / env.ts）
 src/proxy.ts        Next.js 16 の Proxy（旧 middleware）。Supabase のセッションを更新する
-supabase/migrations/ DB スキーマと RLS の SQL（Phase 1 で追加）
+src/lib/auth.ts     getCurrentUser()：ログインユーザーの取得（未ログインなら /login へ）。Server Action の最初で必ず呼ぶ
+src/lib/data/       DB の読み取り関数（機能ごと）
+src/lib/validators.ts zod スキーマとフォームの状態型
+src/types/database.ts DB の型（npm run db:types で生成）
+supabase/migrations/ DB スキーマと RLS の SQL。DB の変更は必ず新しいマイグレーションファイルで行う
 docs/               設計書
 ```
 
