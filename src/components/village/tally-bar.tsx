@@ -14,7 +14,7 @@ export function TallyBar({ tally }: { tally: CandidateTally }) {
       >
         <span className="bg-forest" style={{ width: `${pct(tally.yes.length)}%` }} />
         <span className="bg-[#c9b994]" style={{ width: `${pct(tally.maybe.length)}%` }} />
-        <span className="bg-[#d9d4c9]" style={{ width: `${pct(tally.no.length)}%` }} />
+        <span className="bg-[#a9a397]" style={{ width: `${pct(tally.no.length)}%` }} />
       </div>
       <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
         <span>

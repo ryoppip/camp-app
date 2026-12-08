@@ -267,6 +267,7 @@ function CandidateResults({ village, view }: { village: VillageDetail; view: Sch
                     action={selectPeriod.bind(null, village.id, c.id)}
                     confirmMessage={`「${c.label}」の中で具体的な日付を決めます（STEP 2 へ進みます）。よろしいですか？`}
                     size="sm"
+                    variant={tally.isTop ? "default" : "outline"}
                     className="h-9 flex-1"
                   >
                     この期間で日付を決める
@@ -277,6 +278,7 @@ function CandidateResults({ village, view }: { village: VillageDetail; view: Sch
                     confirmMessage={`日程を「${c.label}」に決定します。よろしいですか？`}
                     successMessage="日程を決定しました"
                     size="sm"
+                    variant={tally.isTop ? "default" : "outline"}
                     className="h-9 flex-1"
                   >
                     <CalendarCheck aria-hidden />
