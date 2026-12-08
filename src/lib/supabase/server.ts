@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { io } from "next/cache";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/types/database";
 import { getSupabaseEnv } from "./env";
@@ -11,6 +12,9 @@ import { getSupabaseEnv } from "./env";
 export async function createClient() {
   const { url, key } = getSupabaseEnv();
   const cookieStore = await cookies();
+  // Supabase はトークンの有効期限確認で Date.now() を読む。
+  // 事前レンダリング中に時刻を読まないよう、ここから先はリクエスト時の処理だと Next.js に伝える
+  await io();
 
   return createServerClient<Database>(url, key, {
     cookies: {
