@@ -69,6 +69,30 @@ export async function joinGuild(code: string): Promise<FormState> {
   redirect(`/guilds/${guildId}?joined=1`);
 }
 
+export type DeleteGuildResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * ギルドを削除する（オーナーのみ。RLS でも確認している）
+ * 掲示板のクエスト・受注・日程の回答も一緒に消える
+ */
+export async function deleteGuild(guildId: string): Promise<DeleteGuildResult> {
+  await getCurrentUser();
+  if (!uuidSchema.safeParse(guildId).success) return { ok: false, error: "ギルドが見つかりません" };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("guilds").delete().eq("id", guildId).select("id");
+  if (error) {
+    return { ok: false, error: "ギルドを削除できませんでした。もう一度お試しください。" };
+  }
+  // RLS で弾かれた場合はエラーにならず、0件になる
+  if (!data || data.length === 0) {
+    return { ok: false, error: "ギルドを削除できるのはオーナーだけです" };
+  }
+
+  revalidatePath("/home");
+  return { ok: true };
+}
+
 export type RegenerateResult = { code?: string; error?: string };
 
 /** 招待キーを作り直す（オーナーのみ。DB 側でも確認している） */

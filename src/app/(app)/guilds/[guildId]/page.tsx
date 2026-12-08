@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/auth";
 import { getGuild } from "@/lib/data/guilds";
 import { listGuildQuests } from "@/lib/data/quests";
+import { DeleteGuildPanel } from "./delete-guild-panel";
 import { InvitePanel } from "./invite-panel";
 
 export const metadata: Metadata = { title: "ギルド" };
@@ -145,6 +146,15 @@ async function GuildContent({ params, searchParams }: Props) {
           />
         </div>
       </section>
+
+      {isOwner && (
+        <section aria-labelledby="danger-heading" className="mt-10">
+          <SectionTitle id="danger-heading">ギルドの削除</SectionTitle>
+          <div className="mt-3">
+            <DeleteGuildPanel guildId={guild.id} guildName={guild.name} questCount={quests.length} />
+          </div>
+        </section>
+      )}
     </>
   );
 }
