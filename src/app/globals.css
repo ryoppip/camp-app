@@ -113,3 +113,99 @@
     @apply font-sans;
   }
 }
+/* ---------------------------------------------------------------------
+   村（ホーム）の景色のアニメーション（src/components/village/village-scene.tsx）
+   --------------------------------------------------------------------- */
+@layer components {
+  .vs-flame {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: vs-flicker 1.2s ease-in-out infinite;
+  }
+  .vs-glow {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: var(--vs-glow, 0.4);
+    animation: vs-glow 2.6s ease-in-out infinite;
+  }
+  .vs-spark {
+    opacity: 0;
+    animation: vs-spark 2.8s ease-out infinite;
+  }
+  .vs-smoke {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: vs-smoke 6s ease-out infinite;
+  }
+  .vs-twinkle {
+    animation: vs-twinkle 3.2s ease-in-out infinite;
+  }
+  .vs-drift {
+    animation: vs-drift 80s linear infinite;
+  }
+  .vs-firefly {
+    opacity: 0;
+    animation: vs-firefly 7s ease-in-out infinite;
+  }
+  .vs-flag {
+    transform-box: fill-box;
+    transform-origin: 0% 50%;
+    animation: vs-flag 2.2s ease-in-out infinite;
+  }
+  .vs-lamp {
+    animation: vs-lamp 4s ease-in-out infinite;
+  }
+}
+
+@keyframes vs-flicker {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  20% { transform: scale(0.94, 1.08) skewX(2deg); }
+  45% { transform: scale(1.05, 0.93) skewX(-2deg); }
+  70% { transform: scale(0.97, 1.05) skewX(1deg); }
+}
+@keyframes vs-glow {
+  0%, 100% { opacity: var(--vs-glow, 0.4); transform: scale(1); }
+  50% { opacity: calc(var(--vs-glow, 0.4) * 0.72); transform: scale(0.94); }
+}
+@keyframes vs-spark {
+  0% { transform: translate(0, 0); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate(var(--vs-dx, 0px), -64px); opacity: 0; }
+}
+@keyframes vs-smoke {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  20% { opacity: 0.3; }
+  100% { transform: translate(16px, -96px) scale(2.4); opacity: 0; }
+}
+@keyframes vs-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+@keyframes vs-drift {
+  from { transform: translateX(-60px); }
+  to { transform: translateX(460px); }
+}
+@keyframes vs-firefly {
+  0%, 100% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 1; }
+  50% { transform: translate(12px, -10px); opacity: 0.35; }
+  80% { transform: translate(-8px, -4px); opacity: 1; }
+}
+@keyframes vs-flag {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(0.72); }
+}
+@keyframes vs-lamp {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.82; }
+}
+
+/* 視差効果を減らす設定では、景色を止めて表示する */
+@media (prefers-reduced-motion: reduce) {
+  .vs-flame, .vs-glow, .vs-spark, .vs-smoke, .vs-twinkle,
+  .vs-drift, .vs-firefly, .vs-flag, .vs-lamp {
+    animation: none;
+  }
+  .vs-firefly { opacity: 0.8; }
+}

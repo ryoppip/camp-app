@@ -14,3 +14,19 @@ export async function todayInJapan(): Promise<YMD> {
   }).format(new Date());
   return parseYmd(ymd);
 }
+
+export type TimeOfDay = "morning" | "day" | "evening" | "night";
+
+/** 日本時間の時間帯（村の景色の切り替えに使う） */
+export async function timeOfDayInJapan(): Promise<TimeOfDay> {
+  await io();
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", hour: "numeric", hourCycle: "h23" }).format(
+      new Date(),
+    ),
+  );
+  if (hour >= 5 && hour < 10) return "morning";
+  if (hour >= 10 && hour < 16) return "day";
+  if (hour >= 16 && hour < 19) return "evening";
+  return "night";
+}

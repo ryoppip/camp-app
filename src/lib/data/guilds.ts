@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/validators";
 import type { Enums } from "@/types/database";
@@ -29,8 +30,8 @@ export type GuildDetail = {
   myRole: Enums<"guild_role">;
 };
 
-/** 自分が所属しているギルドの一覧（参加が新しい順） */
-export async function listMyGuilds(userId: string): Promise<GuildSummary[]> {
+/** 自分が所属しているギルドの一覧（参加が新しい順）。1回のリクエスト内では結果を使い回す */
+export const listMyGuilds = cache(async (userId: string): Promise<GuildSummary[]> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("guild_members")
@@ -53,7 +54,7 @@ export async function listMyGuilds(userId: string): Promise<GuildSummary[]> {
       },
     ];
   });
-}
+});
 
 /** ギルドの詳細。見つからない・メンバーでない場合は null（RLS で見えない） */
 export async function getGuild(

@@ -8,14 +8,16 @@ import { getCurrentUser } from "@/lib/auth";
 import { listMyGuilds } from "@/lib/data/guilds";
 import { listMyActiveQuests } from "@/lib/data/quests";
 import { QuestCard } from "@/components/quest/quest-card";
+import { VillageScene } from "@/components/village/village-scene";
+import { timeOfDayInJapan, type TimeOfDay } from "@/lib/today";
 
 export const metadata: Metadata = { title: "村" };
 
-export default function HomePage() {
+export default function HomePage({ searchParams }: PageProps<"/home">) {
   return (
     <>
-      <Suspense fallback={<Skeleton className="h-8 w-48" />}>
-        <Greeting />
+      <Suspense fallback={<Skeleton className="-mx-5 -mt-6 h-[320px] rounded-none rounded-b-[28px]" />}>
+        <VillageHero searchParams={searchParams} />
       </Suspense>
 
       <Suspense fallback={<Skeleton className="mt-8 h-36 w-full rounded-lg" />}>
@@ -54,15 +56,24 @@ export default function HomePage() {
   );
 }
 
-async function Greeting() {
+const TIMES: readonly TimeOfDay[] = ["morning", "day", "evening", "night"];
+
+async function VillageHero({ searchParams }: Pick<PageProps<"/home">, "searchParams">) {
   const user = await getCurrentUser();
+  const [guilds, now, query] = await Promise.all([
+    listMyGuilds(user.id),
+    timeOfDayInJapan(),
+    searchParams,
+  ]);
+  // 開発中だけ ?time=night などで時間帯の見た目を確かめられる
+  const preview = TIMES.find((t) => t === query.time);
+  const timeOfDay = process.env.NODE_ENV === "development" && preview ? preview : now;
   return (
-    <div>
-      <p className="text-[10px] font-bold tracking-[0.3em] text-ember">VILLAGE｜村</p>
-      <h1 className="mt-1 font-heading text-2xl font-bold text-ink">
-        おかえりなさい、{user.displayName}さん
-      </h1>
-    </div>
+    <VillageScene
+      timeOfDay={timeOfDay}
+      userName={user.displayName}
+      tents={guilds.map((g) => ({ id: g.id, name: g.name }))}
+    />
   );
 }
 
