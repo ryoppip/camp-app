@@ -10,7 +10,7 @@ const notoSansJp = Noto_Sans_JP({
   display: "swap",
 });
 
-// 村名などの見出しにだけ使う明朝体
+// クエスト名などの見出しにだけ使う明朝体
 const shipporiMincho = Shippori_Mincho({
   variable: "--font-shippori-mincho",
   subsets: ["latin"],

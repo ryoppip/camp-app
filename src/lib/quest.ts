@@ -1,0 +1,37 @@
+import type { Enums } from "@/types/database";
+
+export type QuestStatus = Enums<"quest_status">;
+export type ScheduleMode = Enums<"schedule_mode">;
+
+export const QUEST_STATUS_LABEL: Record<QuestStatus, string> = {
+  planning: "日程調整中",
+  scheduled: "日程決定",
+  preparing: "準備中",
+  cleared: "クリア",
+};
+
+export const SCHEDULE_MODE_LABEL: Record<ScheduleMode, string> = {
+  fixed: "日程を決めて募集",
+  poll: "参加者で日程調整",
+};
+
+/** クエストの進み具合（概要のステップ表示） */
+export const QUEST_STAGES = [
+  { status: "planning", label: "日程調整" },
+  { status: "scheduled", label: "日程決定" },
+  { status: "preparing", label: "準備" },
+  { status: "cleared", label: "クリア" },
+] as const satisfies { status: QuestStatus; label: string }[];
+
+/** 掲示板に出す受付の状態 */
+export function recruitLabel(q: {
+  status: QuestStatus;
+  recruiting: boolean;
+  capacity: number | null;
+  memberCount: number;
+}): { label: string; open: boolean } {
+  if (q.status === "cleared") return { label: "クリア", open: false };
+  if (!q.recruiting) return { label: "締切", open: false };
+  if (q.capacity !== null && q.memberCount >= q.capacity) return { label: "満員", open: false };
+  return { label: "受付中", open: true };
+}

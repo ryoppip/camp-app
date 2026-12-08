@@ -5,23 +5,23 @@ import { PageHeading } from "@/components/app/page-heading";
 import { FormSkeleton } from "@/components/form/form-skeleton";
 import { getCurrentUser } from "@/lib/auth";
 import { getGuild } from "@/lib/data/guilds";
-import { halfMonthPeriods, suggestVillageName } from "@/lib/schedule";
+import { halfMonthPeriods, suggestQuestTitle } from "@/lib/schedule";
 import { todayInJapan } from "@/lib/today";
-import { CreateVillageForm } from "./create-village-form";
+import { CreateQuestForm } from "./create-quest-form";
 
-export const metadata: Metadata = { title: "村を作る" };
+export const metadata: Metadata = { title: "クエストを貼り出す" };
 
-type Props = PageProps<"/guilds/[guildId]/villages/new">;
+type Props = PageProps<"/guilds/[guildId]/quests/new">;
 
-export default function NewVillagePage({ params }: Props) {
+export default function NewQuestPage({ params }: Props) {
   return (
     <Suspense fallback={<FormSkeleton fields={3} />}>
-      <NewVillageContent params={params} />
+      <NewQuestContent params={params} />
     </Suspense>
   );
 }
 
-async function NewVillageContent({ params }: Pick<Props, "params">) {
+async function NewQuestContent({ params }: Pick<Props, "params">) {
   const user = await getCurrentUser();
   const { guildId } = await params;
   const guild = await getGuild(guildId, user.id);
@@ -33,15 +33,15 @@ async function NewVillageContent({ params }: Pick<Props, "params">) {
   return (
     <>
       <PageHeading
-        title="村を作る"
-        description={`1回のキャンプの企画です。「${guild.name}」のメンバー${guild.members.length}人全員が参加者になり、日程の回答をお願いできます。`}
+        title="クエストを貼り出す"
+        description={`「${guild.name}」の掲示板にキャンプの募集を貼り出します。行きたい人が受注して参加します。`}
         backHref={`/guilds/${guild.id}`}
-        backLabel={guild.name}
+        backLabel={`${guild.name}の掲示板`}
       />
-      <CreateVillageForm
+      <CreateQuestForm
         guildId={guild.id}
         defaultPeriods={periods}
-        namePlaceholder={`例：${suggestVillageName(periods[0]?.start_date ?? null, today.y)}`}
+        titlePlaceholder={`例：${suggestQuestTitle(periods[0]?.start_date ?? null, today.y)}`}
       />
     </>
   );

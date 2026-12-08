@@ -1,0 +1,450 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+import { CalendarDays, ChevronRight, Crown, Flag, Swords } from "lucide-react";
+import { UserAvatar } from "@/components/app/user-avatar";
+import { FormAlert } from "@/components/form/form-parts";
+import { ActionButton } from "@/components/quest/action-button";
+import { QuestHeader, RecruitStamp } from "@/components/quest/quest-header";
+import { QuestSkeleton } from "@/components/quest/quest-skeleton";
+import { ShareNudge } from "@/components/quest/share-nudge";
+import { TallyBar } from "@/components/quest/tally-bar";
+import { cn } from "@/lib/utils";
+import { getCurrentUser } from "@/lib/auth";
+import { getQuest, getSchedule, type QuestDetail } from "@/lib/data/quests";
+import { QUEST_STAGES, recruitLabel } from "@/lib/quest";
+import { formatDecided, formatNights, formatRange } from "@/lib/schedule";
+import { buildScheduleView, type ScheduleView } from "@/lib/schedule-view";
+import { acceptQuest, clearQuest, leaveQuest, setRecruiting } from "../actions";
+
+export const metadata: Metadata = { title: "クエスト" };
+
+type Props = PageProps<"/quests/[questId]">;
+
+export default function QuestPage({ params, searchParams }: Props) {
+  return (
+    <Suspense fallback={<QuestSkeleton />}>
+      <QuestContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function QuestContent({ params, searchParams }: Props) {
+  const user = await getCurrentUser();
+  const { questId } = await params;
+  const query = await searchParams;
+  const quest = await getQuest(questId, user.id);
+  if (!quest) notFound();
+
+  const poll = quest.scheduleMode === "poll";
+  const view = poll ? buildScheduleView(quest, await getSchedule(quest.id)) : null;
+  const schedulePath = `/quests/${quest.id}/schedule`;
+
+  return (
+    <>
+      <QuestHeader quest={quest} />
+
+      {query.created && (
+        <div className="mb-6 flex flex-col gap-3">
+          <FormAlert tone="success">
+            掲示板にクエストを貼り出しました。ギルドの仲間に知らせましょう。
+          </FormAlert>
+          <ShareNudge kind="recruit" questTitle={quest.title} path={`/quests/${quest.id}`} />
+        </div>
+      )}
+
+      <QuestSheet quest={quest} />
+
+      <div className="mt-5">
+        <AcceptArea quest={quest} />
+      </div>
+
+      {quest.status !== "cleared" && (
+        <div className="mt-8">
+          <StageSteps quest={quest} />
+        </div>
+      )}
+
+      {quest.startDate && quest.status !== "planning" ? (
+        <DecidedBanner quest={quest} href={schedulePath} />
+      ) : (
+        view && <NextAction quest={quest} view={view} href={schedulePath} />
+      )}
+
+      {view && quest.status === "planning" && view.candidates.length > 0 && (
+        <Section
+          title={
+            view.step === 1
+              ? "日程調整（STEP 1：期間）"
+              : `日程調整（STEP 2：${view.selectedPeriod?.label ?? "日付"}）`
+          }
+          action={<SectionLink href={schedulePath}>すべて見る</SectionLink>}
+        >
+          <TopCandidates view={view} />
+        </Section>
+      )}
+
+      <Section title={`参加者　${quest.members.length}${quest.capacity ? ` / ${quest.capacity}` : ""}人`}>
+        <MemberList quest={quest} view={view} />
+      </Section>
+
+      {quest.isLeader && <LeaderMenu quest={quest} />}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------
+
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="mt-8">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-xs font-medium tracking-widest text-muted-foreground">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function SectionLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex items-center text-xs text-forest hover:underline">
+      {children}
+      <ChevronRight className="size-3.5" aria-hidden />
+    </Link>
+  );
+}
+
+/** 依頼書の本体 */
+function QuestSheet({ quest }: { quest: QuestDetail }) {
+  const when = quest.startDate
+    ? `${formatRange(quest.startDate, quest.endDate)}（${formatNights(quest.startDate, quest.endDate)}）`
+    : "受注した人で日程調整";
+
+  return (
+    <article className="relative rounded-lg border border-[#e2d6bf] bg-[#fffaf0] px-5 pt-4 pb-5 shadow-[0_1px_0_#e2d6bf,0_2px_8px_-2px_rgba(60,45,20,0.12)]">
+      <span
+        aria-hidden
+        className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rounded-full bg-ember shadow-[0_1px_1px_rgba(0,0,0,0.25)]"
+      />
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[10px] font-bold tracking-[0.3em] text-ember">QUEST REQUEST</p>
+        <RecruitStamp quest={{ ...quest, memberCount: quest.members.length }} />
+      </div>
+
+      <dl className="mt-3 grid grid-cols-[4.5rem_1fr] gap-x-3 gap-y-2.5 text-sm">
+        <dt className="text-xs leading-5 text-muted-foreground">依頼主</dt>
+        <dd className="text-ink">{quest.leader?.displayName ?? "—"}</dd>
+        <dt className="text-xs leading-5 text-muted-foreground">時期</dt>
+        <dd className="text-ink">{when}</dd>
+        <dt className="text-xs leading-5 text-muted-foreground">場所</dt>
+        <dd className="text-muted-foreground">キャンプ場はこれから</dd>
+        <dt className="text-xs leading-5 text-muted-foreground">定員</dt>
+        <dd className="text-ink">{quest.capacity ? `${quest.capacity}人まで` : "制限なし"}</dd>
+      </dl>
+
+      {quest.description && (
+        <div className="mt-4 border-t border-dashed border-[#d9cba9] pt-4">
+          <p className="text-xs text-muted-foreground">依頼内容</p>
+          <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink">
+            {quest.description}
+          </p>
+        </div>
+      )}
+    </article>
+  );
+}
+
+/** 受注ボタンまわり */
+function AcceptArea({ quest }: { quest: QuestDetail }) {
+  if (quest.status === "cleared") {
+    return (
+      <p className="rounded-xl bg-sand/60 px-4 py-3 text-center text-sm text-[#5b4a2c]">
+        このクエストはクリアしました。
+      </p>
+    );
+  }
+
+  if (quest.me) {
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-forest/30 bg-forest-soft/60 px-4 py-3">
+        <p className="flex items-center gap-2 text-sm font-medium text-forest">
+          <Swords className="size-4" aria-hidden />
+          {quest.isLeader ? "あなたが依頼主です" : "受注しています"}
+        </p>
+        {!quest.isLeader && (
+          <ActionButton
+            action={leaveQuest.bind(null, quest.id)}
+            confirmMessage="このクエストの受注を取り消します。日程の回答も集計から外れます。よろしいですか？"
+            successMessage="受注を取り消しました"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+          >
+            受注を取り消す
+          </ActionButton>
+        )}
+      </div>
+    );
+  }
+
+  const { open, label } = recruitLabel({ ...quest, memberCount: quest.members.length });
+  if (!open) {
+    return (
+      <p className="rounded-xl border border-border bg-muted/60 px-4 py-3 text-center text-sm text-muted-foreground">
+        {label === "満員" ? "定員に達しているため受注できません。" : "受付は締め切られています。"}
+      </p>
+    );
+  }
+
+  return (
+    <ActionButton
+      action={acceptQuest.bind(null, quest.id)}
+      successMessage="クエストを受注しました"
+      size="lg"
+      className="h-14 w-full text-base"
+    >
+      <Swords aria-hidden />
+      このクエストを受注する
+    </ActionButton>
+  );
+}
+
+function StageSteps({ quest }: { quest: QuestDetail }) {
+  // 日程を決めて募集したクエストは「日程調整」を飛ばす
+  const stages = quest.scheduleMode === "fixed" ? QUEST_STAGES.slice(1) : QUEST_STAGES;
+  const currentIndex = stages.findIndex((s) => s.status === quest.status);
+  return (
+    <ol
+      className={cn("grid gap-1.5", stages.length === 4 ? "grid-cols-4" : "grid-cols-3")}
+      aria-label="クエストの進み具合"
+    >
+      {stages.map((stage, i) => (
+        <li
+          key={stage.status}
+          aria-current={i === currentIndex ? "step" : undefined}
+          className="flex flex-col gap-1.5"
+        >
+          <span className={cn("h-1 rounded-full", i <= currentIndex ? "bg-forest" : "bg-border")} />
+          <span
+            className={cn(
+              "text-xs",
+              i === currentIndex ? "font-medium text-forest" : "text-muted-foreground",
+            )}
+          >
+            {stage.label}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function DecidedBanner({ quest, href }: { quest: QuestDetail; href: string }) {
+  if (!quest.startDate) return null;
+  return (
+    <Link href={href} className="mt-6 block rounded-2xl bg-forest px-5 py-5 text-paper">
+      <p className="text-xs tracking-widest text-paper/70">
+        {quest.status === "cleared" ? "クリアした日程" : "出発の日"}
+      </p>
+      <p className="mt-1 font-heading text-xl leading-snug font-bold">
+        {formatDecided(quest.startDate, quest.endDate)}
+      </p>
+      <p className="mt-1 text-sm text-paper/80">
+        {formatNights(quest.startDate, quest.endDate)}・参加 {quest.members.length}人
+      </p>
+    </Link>
+  );
+}
+
+/** 参加者で日程調整するクエストの「次にやること」 */
+function NextAction({
+  quest,
+  view,
+  href,
+}: {
+  quest: QuestDetail;
+  view: ScheduleView;
+  href: string;
+}) {
+  let title: string;
+  let body: string;
+  let urgent = false;
+
+  if (!quest.me) {
+    title = "日程は受注した人で決めます";
+    body = "受注すると、日程の候補に回答できるようになります。";
+  } else if (view.candidates.length === 0) {
+    title = quest.isLeader ? "日程の候補を追加しましょう" : "日程の候補を待っています";
+    body = quest.isLeader
+      ? "候補がまだありません。日程の画面から追加してください。"
+      : "依頼主が候補を追加すると、回答できるようになります。";
+  } else if (view.myUnansweredCount > 0) {
+    title = "日程の回答をお願いします";
+    body = `${view.myUnansweredCount}件の候補にまだ回答していません。`;
+    urgent = true;
+  } else if (quest.isLeader) {
+    title = view.step === 1 ? "期間を絞り込みましょう" : "日程を決めましょう";
+    body =
+      view.unansweredMembers.length > 0
+        ? `まだ回答していない人が${view.unansweredMembers.length}人います。`
+        : `全員の回答がそろいました。${view.step === 1 ? "期間を選んで STEP 2 へ進みましょう。" : "日程を決定しましょう。"}`;
+  } else {
+    title = "回答ありがとうございます";
+    body =
+      view.unansweredMembers.length > 0
+        ? `みんなの回答を待っています（未回答 ${view.unansweredMembers.length}人）。`
+        : "全員の回答がそろいました。依頼主が日程を決めるのを待ちましょう。";
+  }
+
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "mt-6 flex items-center gap-4 rounded-2xl border px-5 py-4 transition-colors",
+        urgent
+          ? "border-ember/40 bg-[#fbf1e8] hover:bg-[#f8e9dc]"
+          : "border-border bg-card hover:bg-forest-soft/40",
+      )}
+    >
+      <span
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-full",
+          urgent ? "bg-ember text-white" : "bg-forest-soft text-forest",
+        )}
+      >
+        <CalendarDays className="size-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium text-ink">{title}</span>
+        <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">{body}</span>
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+    </Link>
+  );
+}
+
+function TopCandidates({ view }: { view: ScheduleView }) {
+  const ranked = view.candidates
+    .map((c) => ({ c, t: view.tallies.get(c.id)! }))
+    .sort((a, b) => b.t.score - a.t.score)
+    .slice(0, 3);
+
+  return (
+    <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
+      {ranked.map(({ c, t }) => (
+        <li key={c.id} className="px-4 py-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-ink">
+              {c.label}
+              {c.step === 1 && c.startDate && (
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  {formatRange(c.startDate, c.endDate)}
+                </span>
+              )}
+            </p>
+            {t.isTop && (
+              <span className="rounded-full bg-forest px-2 py-0.5 text-xs font-medium text-paper">
+                有力
+              </span>
+            )}
+          </div>
+          <TallyBar tally={t} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MemberList({ quest, view }: { quest: QuestDetail; view: ScheduleView | null }) {
+  const unanswered = new Set(view?.unansweredMembers.map((m) => m.userId));
+  const showAnswers = Boolean(view) && quest.status === "planning" && (view?.candidates.length ?? 0) > 0;
+
+  return (
+    <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+      {quest.members.map((m) => (
+        <li key={m.userId} className="flex items-center gap-3 px-4 py-3">
+          <UserAvatar name={m.displayName} src={m.avatarUrl} seed={m.userId} />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 truncate text-sm text-ink">
+              {m.displayName}
+              {m.userId === quest.me?.userId && (
+                <span className="text-xs text-muted-foreground">（あなた）</span>
+              )}
+            </p>
+            {showAnswers && (
+              <p
+                className={cn(
+                  "text-xs",
+                  unanswered.has(m.userId) ? "text-ember" : "text-muted-foreground",
+                )}
+              >
+                {unanswered.has(m.userId) ? "日程 未回答" : "日程 回答済み"}
+              </p>
+            )}
+          </div>
+          {m.role === "leader" && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sand px-2 py-0.5 text-xs text-[#5b4a2c]">
+              <Crown className="size-3" aria-hidden />
+              依頼主
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function LeaderMenu({ quest }: { quest: QuestDetail }) {
+  if (quest.status === "cleared") return null;
+  const canClear = quest.status !== "planning" && Boolean(quest.startDate);
+
+  return (
+    <section className="mt-10 rounded-xl border border-border bg-sand/40 p-4">
+      <h2 className="text-sm font-medium text-ink">依頼主メニュー</h2>
+      <div className="mt-3 flex flex-col gap-2">
+        {quest.recruiting ? (
+          <ActionButton
+            action={setRecruiting.bind(null, quest.id, false)}
+            confirmMessage="受注の受付を締め切ります。新しく受注できなくなります。よろしいですか？"
+            successMessage="受付を締め切りました"
+            variant="outline"
+            className="h-11 bg-card"
+          >
+            受付を締め切る
+          </ActionButton>
+        ) : (
+          <ActionButton
+            action={setRecruiting.bind(null, quest.id, true)}
+            successMessage="受付を再開しました"
+            variant="outline"
+            className="h-11 bg-card"
+          >
+            受付を再開する
+          </ActionButton>
+        )}
+        {canClear && (
+          <ActionButton
+            action={clearQuest.bind(null, quest.id)}
+            confirmMessage="キャンプお疲れさまでした！このクエストをクリアにします。よろしいですか？"
+            successMessage="クエストクリア！"
+            className="h-11"
+          >
+            <Flag aria-hidden />
+            クエストクリアにする
+          </ActionButton>
+        )}
+      </div>
+    </section>
+  );
+}

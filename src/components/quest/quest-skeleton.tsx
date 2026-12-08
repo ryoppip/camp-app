@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function VillageSkeleton() {
+export function QuestSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-hidden>
       <Skeleton className="h-4 w-24" />

@@ -71,7 +71,7 @@ export function fieldErrorsOf(error: z.ZodError): FormState["fieldErrors"] {
 }
 
 // ---------------------------------------------------------------------
-// 村・日程
+// クエスト・日程
 // ---------------------------------------------------------------------
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日付の形式が正しくありません");
@@ -92,22 +92,50 @@ export const periodDraftSchema = z
     message: "終わりの日は始まりの日以降にしてください",
   });
 
-export const villageSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "村の名前を入力してください")
-    .max(40, "村の名前は40文字以内で入力してください"),
-  description: z
-    .string()
-    .trim()
-    .max(500, "メモは500文字以内で入力してください")
-    .optional()
-    .transform((v) => (v ? v : undefined)),
-  periods: z
-    .array(periodDraftSchema)
-    .max(12, "日程の候補は12個までです"),
-});
+export const questSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, "クエスト名を入力してください")
+      .max(40, "クエスト名は40文字以内で入力してください"),
+    description: z
+      .string()
+      .trim()
+      .max(500, "依頼内容は500文字以内で入力してください")
+      .optional()
+      .transform((v) => (v ? v : undefined)),
+    scheduleMode: z.enum(["fixed", "poll"], "日程の決め方を選んでください"),
+    /** 定員（空なら制限なし） */
+    capacity: z
+      .string()
+      .optional()
+      .transform((v) => (v ? Number(v) : null))
+      .pipe(
+        z
+          .number()
+          .int()
+          .min(2, "定員は2人以上にしてください")
+          .max(50, "定員は50人以下にしてください")
+          .nullable(),
+      ),
+    startDate: ymd.or(z.literal("")).optional(),
+    endDate: ymd.or(z.literal("")).optional(),
+    periods: z.array(periodDraftSchema).max(12, "日程の候補は12個までです"),
+  })
+  .superRefine((q, ctx) => {
+    if (q.scheduleMode === "fixed") {
+      if (!q.startDate) {
+        ctx.addIssue({ code: "custom", path: ["startDate"], message: "初日を選んでください" });
+      } else if (q.endDate && q.endDate < q.startDate) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["endDate"],
+          message: "最終日は初日以降にしてください",
+        });
+      }
+    }
+  });
 
 /** STEP 2 の日付候補（開始日は必須、終了日は省略可） */
 export const dateCandidateSchema = z
@@ -121,4 +149,3 @@ export const dateCandidateSchema = z
   });
 
 export const dateAnswerSchema = z.enum(["yes", "maybe", "no"]);
-export const attendanceSchema = z.enum(["undecided", "going", "not_going"]);

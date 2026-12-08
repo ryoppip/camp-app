@@ -4,7 +4,7 @@ import { useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ANSWER_LABEL, type DateAnswer } from "@/lib/schedule";
-import { setDateAnswer } from "@/app/(app)/villages/actions";
+import { setDateAnswer } from "@/app/(app)/quests/actions";
 
 const ANSWERS: DateAnswer[] = ["yes", "maybe", "no"];
 
@@ -18,11 +18,11 @@ export type AnswerCandidate = { id: string; label: string; sub?: string };
 
 /** 自分の回答。タップするとすぐ保存される。同じものをもう一度タップすると取り消し */
 export function AnswerList({
-  villageId,
+  questId,
   candidates,
   myAnswers,
 }: {
-  villageId: string;
+  questId: string;
   candidates: AnswerCandidate[];
   myAnswers: Record<string, DateAnswer>;
 }) {
@@ -41,7 +41,7 @@ export function AnswerList({
     const next = optimistic[candidateId] === answer ? null : answer;
     startTransition(async () => {
       setOptimistic({ id: candidateId, answer: next });
-      const result = await setDateAnswer(villageId, candidateId, next);
+      const result = await setDateAnswer(questId, candidateId, next);
       if (!result.ok) toast.error(result.error);
     });
   };

@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { Crown, Plus, Tent } from "lucide-react";
+import { Crown, Plus, ScrollText } from "lucide-react";
 import { PageHeading } from "@/components/app/page-heading";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { FormAlert } from "@/components/form/form-parts";
+import { QuestCard } from "@/components/quest/quest-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { VillageCard } from "@/components/village/village-card";
 import { getCurrentUser } from "@/lib/auth";
 import { getGuild } from "@/lib/data/guilds";
-import { listGuildVillages } from "@/lib/data/villages";
+import { listGuildQuests } from "@/lib/data/quests";
 import { InvitePanel } from "./invite-panel";
 
 export const metadata: Metadata = { title: "ギルド" };
@@ -34,13 +34,13 @@ async function GuildContent({ params, searchParams }: Props) {
   if (!guild) notFound();
 
   const isOwner = guild.myRole === "owner";
-  const villages = await listGuildVillages(guild.id);
-  const active = villages.filter((v) => v.status !== "finished");
-  const past = villages.filter((v) => v.status === "finished");
+  const quests = await listGuildQuests(guild.id, user.id);
+  const active = quests.filter((q) => q.status !== "cleared");
+  const cleared = quests.filter((q) => q.status === "cleared");
 
   return (
     <>
-      <PageHeading title={guild.name} description={guild.description} backHref="/home" backLabel="ホーム" />
+      <PageHeading title={guild.name} description={guild.description} backHref="/home" backLabel="村" />
 
       {query.created && (
         <div className="-mt-4 mb-6">
@@ -55,43 +55,46 @@ async function GuildContent({ params, searchParams }: Props) {
         </div>
       )}
 
-      <section aria-labelledby="villages-heading">
-        <SectionTitle id="villages-heading">村（キャンプ企画）</SectionTitle>
-        {active.length > 0 ? (
-          <ul className="mt-3 flex flex-col gap-3">
-            {active.map((v) => (
-              <li key={v.id}>
-                <VillageCard village={v} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="mt-3 rounded-xl border border-dashed border-border bg-card px-5 py-7 text-center">
-            <Tent className="mx-auto size-6 text-forest" aria-hidden />
-            <p className="mt-3 font-medium text-ink">
-              {past.length > 0 ? "進行中の村はありません" : "まだ村がありません"}
-            </p>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              次のキャンプの企画（村）を作って、みんなの都合を聞いてみましょう。
-            </p>
-          </div>
-        )}
+      <section aria-labelledby="board-heading">
+        <SectionTitle id="board-heading">クエスト掲示板</SectionTitle>
+        {/* 掲示板（コルクボード風の下地） */}
+        <div className="mt-3 rounded-2xl border border-[#d9c9a6] bg-[#efe4cc] p-3 pt-4 shadow-[inset_0_1px_3px_rgba(60,45,20,0.12)]">
+          {active.length > 0 ? (
+            <ul className="flex flex-col gap-4">
+              {active.map((q) => (
+                <li key={q.id}>
+                  <QuestCard quest={q} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="px-4 py-6 text-center">
+              <ScrollText className="mx-auto size-6 text-[#8a7445]" aria-hidden />
+              <p className="mt-3 font-medium text-ink">
+                {cleared.length > 0 ? "いま募集中のクエストはありません" : "まだクエストがありません"}
+              </p>
+              <p className="mt-1 text-sm leading-relaxed text-[#6b5a3a]">
+                行きたいキャンプをクエストとして貼り出すと、行きたい仲間が受注して集まります。
+              </p>
+            </div>
+          )}
+        </div>
         <Button asChild size="lg" className="mt-3 h-12 w-full">
-          <Link href={`/guilds/${guild.id}/villages/new`}>
+          <Link href={`/guilds/${guild.id}/quests/new`}>
             <Plus aria-hidden />
-            村を作る
+            クエストを貼り出す
           </Link>
         </Button>
 
-        {past.length > 0 && (
+        {cleared.length > 0 && (
           <div className="mt-6">
             <h3 className="text-xs font-medium tracking-widest text-muted-foreground">
-              これまでの村
+              クリアしたクエスト
             </h3>
             <ul className="mt-3 flex flex-col gap-3">
-              {past.map((v) => (
-                <li key={v.id}>
-                  <VillageCard village={v} />
+              {cleared.map((q) => (
+                <li key={q.id}>
+                  <QuestCard quest={q} />
                 </li>
               ))}
             </ul>

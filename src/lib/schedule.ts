@@ -137,7 +137,7 @@ export function weekendSuggestions(start: string, end: string): PeriodDraft[] {
 // 集計
 // ---------------------------------------------------------------------
 
-export type TallyMember = { userId: string; attendance: Enums<"attendance_status"> };
+export type TallyMember = { userId: string };
 export type TallyResponse = { candidateId: string; userId: string; answer: DateAnswer };
 
 export type CandidateTally = {
@@ -153,14 +153,14 @@ export type CandidateTally = {
 
 /**
  * 候補ごとに回答を集計する。
- * 回答の対象は「不参加」にしていない参加者。不参加の人の回答は数えない。
+ * 回答の対象はクエストを受注している人。受注を取り消した人の回答は数えない。
  */
 export function tallyCandidates(
   candidateIds: string[],
   members: TallyMember[],
   responses: TallyResponse[],
 ): CandidateTally[] {
-  const respondents = members.filter((m) => m.attendance !== "not_going").map((m) => m.userId);
+  const respondents = members.map((m) => m.userId);
   const respondentSet = new Set(respondents);
 
   const tallies = candidateIds.map((candidateId) => {
@@ -197,8 +197,8 @@ export const ANSWER_LABEL: Record<DateAnswer, { symbol: string; text: string }> 
   no: { symbol: "×", text: "参加できない" },
 };
 
-/** 期間から村の名前の例を作る（例：2027 春キャンプ） */
-export function suggestVillageName(start: string | null, fallbackYear: number): string {
+/** 期間からクエスト名の例を作る（例：2027 春キャンプ） */
+export function suggestQuestTitle(start: string | null, fallbackYear: number): string {
   if (!start) return `${fallbackYear} キャンプ`;
   const { y, m } = parseYmd(start);
   const season = m >= 3 && m <= 5 ? "春" : m >= 6 && m <= 8 ? "夏" : m >= 9 && m <= 11 ? "秋" : "冬";

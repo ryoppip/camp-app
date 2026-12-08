@@ -1,4 +1,4 @@
-import type { DateCandidate, ScheduleResponse, VillageDetail } from "@/lib/data/villages";
+import type { DateCandidate, QuestDetail, QuestMember, ScheduleResponse } from "@/lib/data/quests";
 import { tallyCandidates, type CandidateTally, type DateAnswer } from "@/lib/schedule";
 
 export type ScheduleView = {
@@ -10,22 +10,20 @@ export type ScheduleView = {
   tallies: Map<string, CandidateTally>;
   /** 自分の回答（候補 ID → 回答） */
   myAnswers: Record<string, DateAnswer>;
-  /** いまの候補のうち、自分がまだ回答していない数 */
+  /** いまの候補のうち、自分がまだ回答していない数（受注していなければ 0） */
   myUnansweredCount: number;
-  /** いまの候補のどれかに未回答がある参加者（不参加の人は除く） */
-  unansweredMembers: VillageDetail["members"];
-  /** STEP 1 の候補（STEP 2 の画面で「別の期間」として使う） */
-  periodCandidates: DateCandidate[];
+  /** いまの候補のどれかに未回答がある参加者 */
+  unansweredMembers: QuestMember[];
 };
 
 export function buildScheduleView(
-  village: VillageDetail,
+  quest: QuestDetail,
   schedule: { candidates: DateCandidate[]; responses: ScheduleResponse[] },
 ): ScheduleView {
-  const step = village.scheduleStep;
+  const step = quest.scheduleStep;
   const periodCandidates = schedule.candidates.filter((c) => c.step === 1);
   const selectedPeriod =
-    step === 2 ? (periodCandidates.find((c) => c.id === village.selectedPeriodId) ?? null) : null;
+    step === 2 ? (periodCandidates.find((c) => c.id === quest.selectedPeriodId) ?? null) : null;
 
   const candidates =
     step === 1
@@ -36,12 +34,14 @@ export function buildScheduleView(
 
   const ids = candidates.map((c) => c.id);
   const tallies = new Map(
-    tallyCandidates(ids, village.members, schedule.responses).map((t) => [t.candidateId, t]),
+    tallyCandidates(ids, quest.members, schedule.responses).map((t) => [t.candidateId, t]),
   );
 
   const myAnswers: Record<string, DateAnswer> = {};
-  for (const r of schedule.responses) {
-    if (r.userId === village.me.userId) myAnswers[r.candidateId] = r.answer;
+  if (quest.me) {
+    for (const r of schedule.responses) {
+      if (r.userId === quest.me.userId) myAnswers[r.candidateId] = r.answer;
+    }
   }
 
   const unansweredIds = new Set<string>();
@@ -53,9 +53,7 @@ export function buildScheduleView(
     candidates,
     tallies,
     myAnswers,
-    myUnansweredCount:
-      village.me.attendance === "not_going" ? 0 : ids.filter((id) => !myAnswers[id]).length,
-    unansweredMembers: village.members.filter((m) => unansweredIds.has(m.userId)),
-    periodCandidates,
+    myUnansweredCount: quest.me ? ids.filter((id) => !myAnswers[id]).length : 0,
+    unansweredMembers: quest.members.filter((m) => unansweredIds.has(m.userId)),
   };
 }

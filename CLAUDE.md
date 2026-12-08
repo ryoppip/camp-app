@@ -7,7 +7,7 @@
 ## プロジェクト概要
 
 - 名称: CAMP GUILD（キャンプギルド）／ リポジトリ名 camp-app
-- 概要: 友達同士でキャンプの企画・日程調整・準備・思い出の記録をまとめて行う Web アプリ。ギルド＝友達グループ、村＝1回のキャンプ企画
+- 概要: 友達同士でキャンプの企画・日程調整・準備・思い出の記録をまとめて行う Web アプリ。ギルド＝友達グループ、クエスト＝ギルドの掲示板に貼るキャンプの募集（行きたい人が「受注」して参加）、村＝アプリの拠点（ホーム画面）
 - 設計書: [docs/DESIGN.md](docs/DESIGN.md)（画面、DB、RLS、ロードマップ、決定済みの仕様）。仕様を判断するときは必ずここを参照し、重要な仕様は勝手に決めずにユーザーに確認する
 - 技術スタック: Next.js 16（App Router, Turbopack, cacheComponents 有効）/ React 19 / TypeScript / Tailwind CSS v4 / shadcn/ui（radix-nova）/ Supabase（Auth・PostgreSQL・Storage）/ Vercel
 
@@ -50,7 +50,7 @@ docs/               設計書
 - Supabase の環境変数は `.env.local`（`.env.example` 参照）。publishable key 以外の秘密の鍵はクライアントのコードに書かない
 - Docker がないため、Supabase はクラウドのプロジェクトを使う
 - デザイン：ブランドカラーは `globals.css` のトークン（`forest` / `forest-soft` / `sand` / `paper` / `ember` / `ink`）を使う。見出しの明朝体は `font-heading`。スマホ幅（375px）を最優先する
-- UI の文言は日本語。「ギルド」「村」は名前としてだけ使い、操作の説明は普通の言葉で書く
+- UI の文言は日本語。「ギルド」「クエスト」「受注」「村」などのゲームの用語は名前としてだけ使い、操作の説明は普通の言葉で書く
 
 ## Git 運用ルール
 

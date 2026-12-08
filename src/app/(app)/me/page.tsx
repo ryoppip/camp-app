@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "マイページ" };
 export default function MePage() {
   return (
     <>
-      <PageHeading title="マイページ" backHref="/home" backLabel="ホーム" />
+      <PageHeading title="マイページ" backHref="/home" backLabel="村" />
       <Suspense fallback={<FormSkeleton fields={1} />}>
         <MeContent />
       </Suspense>

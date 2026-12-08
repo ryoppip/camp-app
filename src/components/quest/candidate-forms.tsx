@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PeriodDraft } from "@/lib/schedule";
-import { addDateCandidate, addPeriodCandidate } from "@/app/(app)/villages/actions";
+import { addDateCandidate, addPeriodCandidate } from "@/app/(app)/quests/actions";
 
 const inputClass = "h-11 bg-card px-3 text-base placeholder:text-muted-foreground/55";
 
 /** STEP 1: 期間の候補を名前で追加する */
-export function AddPeriodForm({ villageId }: { villageId: string }) {
+export function AddPeriodForm({ questId }: { questId: string }) {
   const [label, setLabel] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -20,7 +20,7 @@ export function AddPeriodForm({ villageId }: { villageId: string }) {
     const value = label.trim();
     if (!value) return;
     startTransition(async () => {
-      const result = await addPeriodCandidate(villageId, value);
+      const result = await addPeriodCandidate(questId, value);
       if (result.ok) setLabel("");
       else toast.error(result.error);
     });
@@ -58,13 +58,13 @@ export function AddPeriodForm({ villageId }: { villageId: string }) {
 
 /** STEP 2: 具体的な日付の候補を追加する（週末の提案 + 日付を選んで追加） */
 export function AddDateForm({
-  villageId,
+  questId,
   parentId,
   suggestions,
   min,
   max,
 }: {
-  villageId: string;
+  questId: string;
   parentId: string | null;
   /** まだ候補にしていない週末 */
   suggestions: PeriodDraft[];
@@ -77,7 +77,7 @@ export function AddDateForm({
 
   const add = (startDate: string, endDate: string | null, after?: () => void) => {
     startTransition(async () => {
-      const result = await addDateCandidate(villageId, parentId, startDate, endDate);
+      const result = await addDateCandidate(questId, parentId, startDate, endDate);
       if (result.ok) after?.();
       else toast.error(result.error);
     });

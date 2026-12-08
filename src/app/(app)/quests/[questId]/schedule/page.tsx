@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { CalendarCheck, Check, Trash2 } from "lucide-react";
+import { CalendarCheck, Check, Swords, Trash2 } from "lucide-react";
 import { UserAvatar } from "@/components/app/user-avatar";
-import { ActionButton } from "@/components/village/action-button";
-import { AnswerList } from "@/components/village/answer-list";
-import { AttendancePicker } from "@/components/village/attendance-picker";
-import { AddDateForm, AddPeriodForm } from "@/components/village/candidate-forms";
-import { ResultsView } from "@/components/village/results-view";
-import { ShareNudge } from "@/components/village/share-nudge";
-import { TallyBar } from "@/components/village/tally-bar";
-import { VillageHeader } from "@/components/village/village-header";
-import { VillageSkeleton } from "@/components/village/village-skeleton";
+import { ActionButton } from "@/components/quest/action-button";
+import { AnswerList } from "@/components/quest/answer-list";
+import { AddDateForm, AddPeriodForm } from "@/components/quest/candidate-forms";
+import { ResultsView } from "@/components/quest/results-view";
+import { ShareNudge } from "@/components/quest/share-nudge";
+import { TallyBar } from "@/components/quest/tally-bar";
+import { QuestHeader } from "@/components/quest/quest-header";
+import { QuestSkeleton } from "@/components/quest/quest-skeleton";
 import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/auth";
-import { getSchedule, getVillage, type DateCandidate, type VillageDetail } from "@/lib/data/villages";
+import { getQuest, getSchedule, type DateCandidate, type QuestDetail } from "@/lib/data/quests";
 import {
   ANSWER_LABEL,
   formatDecided,
@@ -23,8 +22,10 @@ import {
   weekendSuggestions,
   type CandidateTally,
 } from "@/lib/schedule";
+import { recruitLabel } from "@/lib/quest";
 import { buildScheduleView, type ScheduleView } from "@/lib/schedule-view";
 import {
+  acceptQuest,
   backToPeriodStep,
   decideSchedule,
   deleteCandidate,
@@ -34,11 +35,11 @@ import {
 
 export const metadata: Metadata = { title: "日程調整" };
 
-type Props = PageProps<"/villages/[villageId]/schedule">;
+type Props = PageProps<"/quests/[questId]/schedule">;
 
 export default function SchedulePage({ params }: Props) {
   return (
-    <Suspense fallback={<VillageSkeleton />}>
+    <Suspense fallback={<QuestSkeleton />}>
       <ScheduleContent params={params} />
     </Suspense>
   );
@@ -46,21 +47,23 @@ export default function SchedulePage({ params }: Props) {
 
 async function ScheduleContent({ params }: Pick<Props, "params">) {
   const user = await getCurrentUser();
-  const { villageId } = await params;
-  const village = await getVillage(villageId, user.id);
-  if (!village) notFound();
+  const { questId } = await params;
+  const quest = await getQuest(questId, user.id);
+  if (!quest) notFound();
 
-  const schedule = await getSchedule(village.id);
-  const view = buildScheduleView(village, schedule);
-  const decided = village.status !== "planning" && village.startDate;
+  const schedule = await getSchedule(quest.id);
+  const view = buildScheduleView(quest, schedule);
+  const decided = quest.status !== "planning" && quest.startDate;
 
   return (
     <>
-      <VillageHeader village={village} subtitle="日程調整" />
-      <StepIndicator step={view.step} decided={Boolean(decided)} />
+      <QuestHeader quest={quest} subtitle="日程調整" />
+      {quest.scheduleMode === "poll" && (
+        <StepIndicator step={view.step} decided={Boolean(decided)} />
+      )}
 
-      {decided && village.startDate ? (
-        <DecidedCard village={village} />
+      {quest.scheduleMode === "fixed" || (decided && quest.startDate) ? (
+        <DecidedCard quest={quest} />
       ) : (
         <>
           <Section
@@ -75,14 +78,14 @@ async function ScheduleContent({ params }: Pick<Props, "params">) {
                 : "行ける人が多かった期間の中で、具体的な日付を決めます。もう一度、候補ごとに回答してください。"
             }
           >
-            <MyAnswers village={village} view={view} />
+            <MyAnswers quest={quest} view={view} />
           </Section>
 
           <Section title="みんなの回答">
             {view.candidates.length > 0 ? (
               <ResultsView
-                list={<CandidateResults village={village} view={view} />}
-                table={<ResultsTable village={village} view={view} />}
+                list={<CandidateResults quest={quest} view={view} />}
+                table={<ResultsTable quest={quest} view={view} />}
               />
             ) : (
               <p className="text-sm text-muted-foreground">まだ候補がありません。</p>
@@ -95,14 +98,15 @@ async function ScheduleContent({ params }: Pick<Props, "params">) {
                 {view.unansweredMembers.map((m) => m.displayName).join("、")}
               </p>
               <ShareNudge
-                villageName={village.name}
-                path={`/villages/${village.id}/schedule`}
-                unansweredNames={view.unansweredMembers.map((m) => m.displayName)}
+                kind="answer"
+                questTitle={quest.title}
+                path={`/quests/${quest.id}/schedule`}
+                names={view.unansweredMembers.map((m) => m.displayName)}
               />
             </Section>
           )}
 
-          {village.isOrganizer && <OrganizerTools village={village} view={view} />}
+          {quest.isLeader && <LeaderTools quest={quest} view={view} />}
         </>
       )}
     </>
@@ -173,37 +177,30 @@ function candidateSub(c: DateCandidate) {
   return c.step === 1 && c.startDate ? formatRange(c.startDate, c.endDate) : undefined;
 }
 
-function MyAnswers({ village, view }: { village: VillageDetail; view: ScheduleView }) {
-  if (village.me.attendance === "not_going") {
-    return (
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-        <p className="text-sm text-ink">
-          今回は「不参加」にしています。参加できそうなら切り替えて回答してください。
-        </p>
-        <AttendancePicker villageId={village.id} attendance={village.me.attendance} />
-      </div>
-    );
+function MyAnswers({ quest, view }: { quest: QuestDetail; view: ScheduleView }) {
+  if (!quest.me) {
+    return <AcceptPrompt quest={quest} />;
   }
   if (view.candidates.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-        {village.isOrganizer
-          ? "まだ候補がありません。下の「企画者メニュー」から追加してください。"
-          : "企画者が候補を追加するまでお待ちください。"}
+        {quest.isLeader
+          ? "まだ候補がありません。下の「依頼主メニュー」から追加してください。"
+          : "依頼主が候補を追加するまでお待ちください。"}
       </p>
     );
   }
   return (
     <AnswerList
-      villageId={village.id}
+      questId={quest.id}
       candidates={view.candidates.map((c) => ({ id: c.id, label: c.label, sub: candidateSub(c) }))}
       myAnswers={view.myAnswers}
     />
   );
 }
 
-function CandidateResults({ village, view }: { village: VillageDetail; view: ScheduleView }) {
-  const nameOf = new Map(village.members.map((m) => [m.userId, m]));
+function CandidateResults({ quest, view }: { quest: QuestDetail; view: ScheduleView }) {
+  const nameOf = new Map(quest.members.map((m) => [m.userId, m]));
 
   return (
     <ul className="flex flex-col gap-3">
@@ -260,11 +257,11 @@ function CandidateResults({ village, view }: { village: VillageDetail; view: Sch
               </dl>
             </details>
 
-            {village.isOrganizer && (
+            {quest.isLeader && (
               <div className="mt-4 flex items-center gap-2 border-t border-border pt-3">
                 {view.step === 1 ? (
                   <ActionButton
-                    action={selectPeriod.bind(null, village.id, c.id)}
+                    action={selectPeriod.bind(null, quest.id, c.id)}
                     confirmMessage={`「${c.label}」の中で具体的な日付を決めます（STEP 2 へ進みます）。よろしいですか？`}
                     size="sm"
                     variant={tally.isTop ? "default" : "outline"}
@@ -274,7 +271,7 @@ function CandidateResults({ village, view }: { village: VillageDetail; view: Sch
                   </ActionButton>
                 ) : (
                   <ActionButton
-                    action={decideSchedule.bind(null, village.id, c.id)}
+                    action={decideSchedule.bind(null, quest.id, c.id)}
                     confirmMessage={`日程を「${c.label}」に決定します。よろしいですか？`}
                     successMessage="日程を決定しました"
                     size="sm"
@@ -286,7 +283,7 @@ function CandidateResults({ village, view }: { village: VillageDetail; view: Sch
                   </ActionButton>
                 )}
                 <ActionButton
-                  action={deleteCandidate.bind(null, village.id, c.id)}
+                  action={deleteCandidate.bind(null, quest.id, c.id)}
                   confirmMessage={`候補「${c.label}」を削除します。この候補への回答も消えます。よろしいですか？`}
                   successMessage="候補を削除しました"
                   variant="ghost"
@@ -305,7 +302,7 @@ function CandidateResults({ village, view }: { village: VillageDetail; view: Sch
   );
 }
 
-function ResultsTable({ village, view }: { village: VillageDetail; view: ScheduleView }) {
+function ResultsTable({ quest, view }: { quest: QuestDetail; view: ScheduleView }) {
   const cell = (tally: CandidateTally | undefined, userId: string) => {
     if (!tally) return null;
     if (tally.yes.includes(userId)) return <span className="font-medium text-forest">◎</span>;
@@ -337,8 +334,7 @@ function ResultsTable({ village, view }: { village: VillageDetail; view: Schedul
           </tr>
         </thead>
         <tbody>
-          {village.members.map((m) => {
-            const out = m.attendance === "not_going";
+          {quest.members.map((m) => {
             return (
               <tr key={m.userId} className="border-b border-border last:border-0">
                 <th
@@ -352,25 +348,16 @@ function ResultsTable({ village, view }: { village: VillageDetail; view: Schedul
                       seed={m.userId}
                       className="size-6 [&_[data-slot=avatar-fallback]]:text-[10px]"
                     />
-                    <span className={cn("max-w-24 truncate", out && "text-muted-foreground")}>
+                    <span className="max-w-24 truncate">
                       {m.displayName}
                     </span>
                   </span>
                 </th>
-                {out ? (
-                  <td
-                    colSpan={view.candidates.length}
-                    className="px-2 py-2 text-center text-xs text-muted-foreground"
-                  >
-                    今回は不参加
+                {view.candidates.map((c) => (
+                  <td key={c.id} className="px-2 py-2 text-center text-base">
+                    {cell(view.tallies.get(c.id), m.userId)}
                   </td>
-                ) : (
-                  view.candidates.map((c) => (
-                    <td key={c.id} className="px-2 py-2 text-center text-base">
-                      {cell(view.tallies.get(c.id), m.userId)}
-                    </td>
-                  ))
-                )}
+                ))}
               </tr>
             );
           })}
@@ -393,7 +380,7 @@ function ResultsTable({ village, view }: { village: VillageDetail; view: Schedul
   );
 }
 
-function OrganizerTools({ village, view }: { village: VillageDetail; view: ScheduleView }) {
+function LeaderTools({ quest, view }: { quest: QuestDetail; view: ScheduleView }) {
   const period = view.selectedPeriod;
   const existingStarts = new Set(view.candidates.map((c) => c.startDate));
   const suggestions =
@@ -405,13 +392,13 @@ function OrganizerTools({ village, view }: { village: VillageDetail; view: Sched
 
   return (
     <section className="mt-10 rounded-xl border border-border bg-sand/40 p-4">
-      <h2 className="text-sm font-medium text-ink">企画者メニュー</h2>
+      <h2 className="text-sm font-medium text-ink">依頼主メニュー</h2>
       {view.step === 1 ? (
         <>
           <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
             期間の候補を追加できます。回答が集まったら、上の候補の「この期間で日付を決める」で STEP 2 へ進みます。
           </p>
-          <AddPeriodForm villageId={village.id} />
+          <AddPeriodForm questId={quest.id} />
         </>
       ) : (
         <>
@@ -419,7 +406,7 @@ function OrganizerTools({ village, view }: { village: VillageDetail; view: Sched
             {period ? `「${period.label}」の中の` : ""}具体的な日付の候補を追加してください。回答が集まったら「この日程に決定」で決まります。
           </p>
           <AddDateForm
-            villageId={village.id}
+            questId={quest.id}
             parentId={period?.id ?? null}
             suggestions={suggestions}
             min={period?.startDate ?? undefined}
@@ -427,7 +414,7 @@ function OrganizerTools({ village, view }: { village: VillageDetail; view: Sched
           />
           <div className="mt-5 border-t border-border pt-4">
             <ActionButton
-              action={backToPeriodStep.bind(null, village.id)}
+              action={backToPeriodStep.bind(null, quest.id)}
               confirmMessage="STEP 1（期間の調整）に戻ります。STEP 2 の候補と回答は残ります。よろしいですか？"
               variant="ghost"
               size="sm"
@@ -442,27 +429,26 @@ function OrganizerTools({ village, view }: { village: VillageDetail; view: Sched
   );
 }
 
-function DecidedCard({ village }: { village: VillageDetail }) {
-  if (!village.startDate) return null;
-  const going = village.members.filter((m) => m.attendance === "going").length;
+function DecidedCard({ quest }: { quest: QuestDetail }) {
+  if (!quest.startDate) return null;
+  const fixed = quest.scheduleMode === "fixed";
   return (
     <section className="mt-8 flex flex-col gap-4">
       <div className="rounded-2xl bg-forest px-5 py-6 text-paper">
-        <p className="text-xs tracking-widest text-paper/70">日程が決まりました</p>
+        <p className="text-xs tracking-widest text-paper/70">
+          {fixed ? "依頼主が決めた日程" : "日程が決まりました"}
+        </p>
         <p className="mt-2 font-heading text-xl leading-snug font-bold">
-          {formatDecided(village.startDate, village.endDate)}
+          {formatDecided(quest.startDate, quest.endDate)}
         </p>
         <p className="mt-1 text-sm text-paper/80">
-          {formatNights(village.startDate, village.endDate)}・参加 {going}人
+          {formatNights(quest.startDate, quest.endDate)}・参加 {quest.members.length}人
         </p>
       </div>
-      <div className="rounded-xl border border-border bg-card p-4">
-        <p className="mb-3 text-sm font-medium text-ink">あなたは参加しますか？</p>
-        <AttendancePicker villageId={village.id} attendance={village.me.attendance} />
-      </div>
-      {village.isOrganizer && (
+      {!quest.me && quest.status !== "cleared" && <AcceptPrompt quest={quest} />}
+      {quest.isLeader && !fixed && quest.status !== "cleared" && (
         <ActionButton
-          action={reopenSchedule.bind(null, village.id)}
+          action={reopenSchedule.bind(null, quest.id)}
           confirmMessage="決定した日程を取り消して、日程調整に戻します。よろしいですか？"
           variant="ghost"
           size="sm"
@@ -472,5 +458,31 @@ function DecidedCard({ village }: { village: VillageDetail }) {
         </ActionButton>
       )}
     </section>
+  );
+}
+
+/** 受注していない人向け：日程に回答できるのは受注した人だけ */
+function AcceptPrompt({ quest }: { quest: QuestDetail }) {
+  const { open, label } = recruitLabel({ ...quest, memberCount: quest.members.length });
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+      <p className="text-sm leading-relaxed text-ink">
+        {open
+          ? "日程に回答できるのは、このクエストを受注した人です。"
+          : label === "満員"
+            ? "定員に達しているため受注できません。回答の様子は見ることができます。"
+            : "受付は締め切られています。回答の様子は見ることができます。"}
+      </p>
+      {open && (
+        <ActionButton
+          action={acceptQuest.bind(null, quest.id)}
+          successMessage="クエストを受注しました"
+          className="h-11"
+        >
+          <Swords aria-hidden />
+          このクエストを受注する
+        </ActionButton>
+      )}
+    </div>
   );
 }

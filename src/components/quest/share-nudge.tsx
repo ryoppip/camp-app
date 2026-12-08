@@ -4,22 +4,31 @@ import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
-/** 日程の回答をお願いするメッセージを LINE で送る・コピーする */
+/**
+ * LINE で仲間に知らせる・文面をコピーする。
+ * - recruit: クエストを貼り出したことを知らせて受注を呼びかける
+ * - answer : 日程調整の回答をお願いする
+ */
 export function ShareNudge({
-  villageName,
+  kind,
+  questTitle,
   path,
-  unansweredNames,
+  names = [],
 }: {
-  villageName: string;
-  /** 回答ページのパス（例: /villages/xxx/schedule） */
+  kind: "recruit" | "answer";
+  questTitle: string;
+  /** 開いてほしいページのパス（例: /quests/xxx/schedule） */
   path: string;
-  unansweredNames: string[];
+  /** answer のとき、まだ回答していない人 */
+  names?: string[];
 }) {
   const message = () => {
     const url = `${window.location.origin}${path}`;
-    const who =
-      unansweredNames.length > 0 ? `\n（まだの人：${unansweredNames.join("、")}）` : "";
-    return `「${villageName}」の日程調整の回答をお願いします！${who}\n${url}`;
+    if (kind === "recruit") {
+      return `ギルドの掲示板にクエスト「${questTitle}」を貼り出しました！\n行ける人は受注してください。\n${url}`;
+    }
+    const who = names.length > 0 ? `\n（まだの人：${names.join("、")}）` : "";
+    return `クエスト「${questTitle}」の日程調整の回答をお願いします！${who}\n${url}`;
   };
 
   return (
@@ -35,7 +44,7 @@ export function ShareNudge({
           )
         }
       >
-        LINEで催促
+        {kind === "recruit" ? "LINEで知らせる" : "LINEで催促"}
       </Button>
       <Button
         type="button"

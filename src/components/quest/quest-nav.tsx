@@ -2,27 +2,27 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Backpack, CalendarDays, Images, LayoutGrid, MapPin, type LucideIcon } from "lucide-react";
+import { Backpack, CalendarDays, Images, ScrollText, MapPin, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Tab = { label: string; icon: LucideIcon; path: string; ready: boolean };
 
 const TABS: Tab[] = [
-  { label: "概要", icon: LayoutGrid, path: "", ready: true },
+  { label: "依頼書", icon: ScrollText, path: "", ready: true },
   { label: "日程", icon: CalendarDays, path: "/schedule", ready: true },
   { label: "準備", icon: Backpack, path: "/gear", ready: false },
   { label: "キャンプ場", icon: MapPin, path: "/site", ready: false },
   { label: "思い出", icon: Images, path: "/memories", ready: false },
 ];
 
-/** 村の中を移動する、画面下部に固定のタブ */
-export function VillageNav({ villageId }: { villageId: string }) {
+/** クエストの中を移動する、画面下部に固定のタブ */
+export function QuestNav({ questId }: { questId: string }) {
   const pathname = usePathname();
-  const base = `/villages/${villageId}`;
+  const base = `/quests/${questId}`;
 
   return (
     <nav
-      aria-label="村のメニュー"
+      aria-label="クエストのメニュー"
       className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
@@ -50,10 +50,7 @@ export function VillageNav({ villageId }: { villageId: string }) {
                   {content}
                   <span
                     aria-hidden
-                    className={cn(
-                      "h-0.5 w-6 rounded-full",
-                      active ? "bg-forest" : "bg-transparent",
-                    )}
+                    className={cn("h-0.5 w-6 rounded-full", active ? "bg-forest" : "bg-transparent")}
                   />
                 </Link>
               ) : (

@@ -4,7 +4,7 @@ import { useTransition, type ComponentProps } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import type { ActionResult } from "@/app/(app)/villages/actions";
+import type { ActionResult } from "@/app/(app)/quests/actions";
 
 /**
  * Server Action を呼ぶボタン。確認ダイアログ・処理中表示・結果の通知をまとめて行う。

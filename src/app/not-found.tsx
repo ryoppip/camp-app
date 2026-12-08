@@ -10,7 +10,7 @@ export default function NotFound() {
         URL が間違っているか、このページを見る権限がない可能性があります。
       </p>
       <Button asChild size="lg" className="mt-8 h-12 w-full">
-        <Link href="/home">ホームへ戻る</Link>
+        <Link href="/home">村へ戻る</Link>
       </Button>
     </div>
   );
