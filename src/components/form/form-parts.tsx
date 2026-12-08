@@ -66,7 +66,7 @@ export function TextField({
         name={name}
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={cn("h-11 bg-card px-3 text-base", className)}
+        className={cn("h-11 bg-card px-3 text-base placeholder:text-muted-foreground/55", className)}
         {...props}
       />
     </FieldShell>
@@ -99,7 +99,7 @@ export function TextAreaField({
         name={name}
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={cn("min-h-24 bg-card px-3 py-2 text-base", className)}
+        className={cn("min-h-24 bg-card px-3 py-2 text-base placeholder:text-muted-foreground/55", className)}
         {...props}
       />
     </FieldShell>
