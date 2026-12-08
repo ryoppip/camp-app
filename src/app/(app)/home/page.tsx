@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/auth";
 import { listMyGuilds } from "@/lib/data/guilds";
+import { listMyActiveVillages } from "@/lib/data/villages";
+import { VillageCard } from "@/components/village/village-card";
 
 export const metadata: Metadata = { title: "ホーム" };
 
@@ -14,6 +16,10 @@ export default function HomePage() {
     <>
       <Suspense fallback={<Skeleton className="h-8 w-48" />}>
         <Greeting />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <ActiveVillages />
       </Suspense>
 
       <section className="mt-8" aria-labelledby="guilds-heading">
@@ -54,6 +60,30 @@ async function Greeting() {
     <h1 className="font-heading text-2xl font-bold text-ink">
       こんにちは、{user.displayName}さん
     </h1>
+  );
+}
+
+async function ActiveVillages() {
+  const user = await getCurrentUser();
+  const villages = await listMyActiveVillages(user.id);
+  if (villages.length === 0) return null;
+
+  return (
+    <section className="mt-8" aria-labelledby="villages-heading">
+      <h2
+        id="villages-heading"
+        className="text-xs font-medium tracking-widest text-muted-foreground"
+      >
+        進行中の村
+      </h2>
+      <ul className="mt-3 flex flex-col gap-3">
+        {villages.map((v) => (
+          <li key={v.id}>
+            <VillageCard village={v} showGuild />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

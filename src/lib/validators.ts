@@ -69,3 +69,56 @@ export function formValues(formData: FormData, keys: string[]) {
 export function fieldErrorsOf(error: z.ZodError): FormState["fieldErrors"] {
   return z.flattenError(error).fieldErrors as FormState["fieldErrors"];
 }
+
+// ---------------------------------------------------------------------
+// 村・日程
+// ---------------------------------------------------------------------
+
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日付の形式が正しくありません");
+
+export const candidateLabelSchema = z
+  .string()
+  .trim()
+  .min(1, "候補の名前を入力してください")
+  .max(40, "候補の名前は40文字以内で入力してください");
+
+export const periodDraftSchema = z
+  .object({
+    label: candidateLabelSchema,
+    start_date: ymd.nullable(),
+    end_date: ymd.nullable(),
+  })
+  .refine((p) => !p.start_date || !p.end_date || p.start_date <= p.end_date, {
+    message: "終わりの日は始まりの日以降にしてください",
+  });
+
+export const villageSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "村の名前を入力してください")
+    .max(40, "村の名前は40文字以内で入力してください"),
+  description: z
+    .string()
+    .trim()
+    .max(500, "メモは500文字以内で入力してください")
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+  periods: z
+    .array(periodDraftSchema)
+    .max(12, "日程の候補は12個までです"),
+});
+
+/** STEP 2 の日付候補（開始日は必須、終了日は省略可） */
+export const dateCandidateSchema = z
+  .object({
+    start_date: ymd,
+    end_date: ymd.nullable(),
+  })
+  .refine((p) => !p.end_date || p.start_date <= p.end_date, {
+    message: "終わりの日は始まりの日以降にしてください",
+    path: ["end_date"],
+  });
+
+export const dateAnswerSchema = z.enum(["yes", "maybe", "no"]);
+export const attendanceSchema = z.enum(["undecided", "going", "not_going"]);

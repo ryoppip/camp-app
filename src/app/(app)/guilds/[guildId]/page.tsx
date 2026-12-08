@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { Crown, Tent } from "lucide-react";
+import Link from "next/link";
+import { Crown, Plus, Tent } from "lucide-react";
 import { PageHeading } from "@/components/app/page-heading";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { FormAlert } from "@/components/form/form-parts";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { VillageCard } from "@/components/village/village-card";
 import { getCurrentUser } from "@/lib/auth";
 import { getGuild } from "@/lib/data/guilds";
+import { listGuildVillages } from "@/lib/data/villages";
 import { InvitePanel } from "./invite-panel";
 
 export const metadata: Metadata = { title: "ギルド" };
@@ -30,6 +34,9 @@ async function GuildContent({ params, searchParams }: Props) {
   if (!guild) notFound();
 
   const isOwner = guild.myRole === "owner";
+  const villages = await listGuildVillages(guild.id);
+  const active = villages.filter((v) => v.status !== "finished");
+  const past = villages.filter((v) => v.status === "finished");
 
   return (
     <>
@@ -50,13 +57,46 @@ async function GuildContent({ params, searchParams }: Props) {
 
       <section aria-labelledby="villages-heading">
         <SectionTitle id="villages-heading">村（キャンプ企画）</SectionTitle>
-        <div className="mt-3 rounded-xl border border-dashed border-border bg-card px-5 py-7 text-center">
-          <Tent className="mx-auto size-6 text-forest" aria-hidden />
-          <p className="mt-3 font-medium text-ink">まだ村がありません</p>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            キャンプの企画（村）を作る機能は、もうすぐ使えるようになります。
-          </p>
-        </div>
+        {active.length > 0 ? (
+          <ul className="mt-3 flex flex-col gap-3">
+            {active.map((v) => (
+              <li key={v.id}>
+                <VillageCard village={v} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="mt-3 rounded-xl border border-dashed border-border bg-card px-5 py-7 text-center">
+            <Tent className="mx-auto size-6 text-forest" aria-hidden />
+            <p className="mt-3 font-medium text-ink">
+              {past.length > 0 ? "進行中の村はありません" : "まだ村がありません"}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              次のキャンプの企画（村）を作って、みんなの都合を聞いてみましょう。
+            </p>
+          </div>
+        )}
+        <Button asChild size="lg" className="mt-3 h-12 w-full">
+          <Link href={`/guilds/${guild.id}/villages/new`}>
+            <Plus aria-hidden />
+            村を作る
+          </Link>
+        </Button>
+
+        {past.length > 0 && (
+          <div className="mt-6">
+            <h3 className="text-xs font-medium tracking-widest text-muted-foreground">
+              これまでの村
+            </h3>
+            <ul className="mt-3 flex flex-col gap-3">
+              {past.map((v) => (
+                <li key={v.id}>
+                  <VillageCard village={v} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="members-heading" className="mt-10">
