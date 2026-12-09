@@ -5,60 +5,30 @@ import { ChevronRight, KeyRound, Plus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/auth";
-import { listMyGuilds } from "@/lib/data/guilds";
+import { listMyGuilds, type GuildSummary } from "@/lib/data/guilds";
 import { listMyActiveQuests } from "@/lib/data/quests";
 import { QuestCard } from "@/components/quest/quest-card";
-import { VillageScene } from "@/components/village/village-scene";
+import {
+  PALETTES,
+  VillageBackdrop,
+  VillageFrame,
+  VillageStage,
+} from "@/components/village/village-scene";
 import { timeOfDayInJapan, type TimeOfDay } from "@/lib/today";
 
 export const metadata: Metadata = { title: "村" };
 
 export default function HomePage({ searchParams }: PageProps<"/home">) {
   return (
-    <>
-      <Suspense fallback={<Skeleton className="-mx-5 -mt-6 h-[320px] rounded-none rounded-b-[28px]" />}>
-        <VillageHero searchParams={searchParams} />
-      </Suspense>
-
-      <Suspense fallback={<Skeleton className="mt-8 h-36 w-full rounded-lg" />}>
-        <ActiveQuests />
-      </Suspense>
-
-      <section className="mt-8" aria-labelledby="guilds-heading">
-        <h2
-          id="guilds-heading"
-          className="text-xs font-medium tracking-widest text-muted-foreground"
-        >
-          所属しているギルド
-        </h2>
-        <div className="mt-3">
-          <Suspense fallback={<GuildListSkeleton />}>
-            <GuildList />
-          </Suspense>
-        </div>
-      </section>
-
-      <div className="mt-8 grid grid-cols-2 gap-3">
-        <Button asChild size="lg" className="h-12">
-          <Link href="/guilds/new">
-            <Plus aria-hidden />
-            ギルドを作る
-          </Link>
-        </Button>
-        <Button asChild size="lg" variant="outline" className="h-12 bg-card">
-          <Link href="/guilds/join">
-            <KeyRound aria-hidden />
-            招待キーで参加
-          </Link>
-        </Button>
-      </div>
-    </>
+    <Suspense fallback={<VillageSkeleton />}>
+      <Village searchParams={searchParams} />
+    </Suspense>
   );
 }
 
 const TIMES: readonly TimeOfDay[] = ["morning", "day", "evening", "night"];
 
-async function VillageHero({ searchParams }: Pick<PageProps<"/home">, "searchParams">) {
+async function Village({ searchParams }: Pick<PageProps<"/home">, "searchParams">) {
   const user = await getCurrentUser();
   const [guilds, now, query] = await Promise.all([
     listMyGuilds(user.id),
@@ -68,11 +38,61 @@ async function VillageHero({ searchParams }: Pick<PageProps<"/home">, "searchPar
   // 開発中だけ ?time=night などで時間帯の見た目を確かめられる
   const preview = TIMES.find((t) => t === query.time);
   const timeOfDay = process.env.NODE_ENV === "development" && preview ? preview : now;
+
   return (
-    <VillageScene
-      timeOfDay={timeOfDay}
-      userName={user.displayName}
-      tents={guilds.map((g) => ({ id: g.id, name: g.name }))}
+    <VillageFrame timeOfDay={timeOfDay}>
+      <VillageBackdrop timeOfDay={timeOfDay} />
+      <VillageStage
+        timeOfDay={timeOfDay}
+        userName={user.displayName}
+        tents={guilds.map((g) => ({ id: g.id, name: g.name }))}
+      />
+
+      {/* 草地の上に置くパネル（relative で、固定の景色より手前に出す） */}
+      <div className="relative flex-1" style={{ backgroundColor: PALETTES[timeOfDay].ground }}>
+        <div className="mx-auto w-full max-w-6xl px-3 pb-16 lg:px-8">
+          <div className="rounded-3xl bg-paper/95 px-5 py-6 shadow-[0_10px_40px_-12px_rgba(0,0,0,0.35)] backdrop-blur lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10 lg:p-8">
+            <Suspense fallback={<Skeleton className="h-36 w-full rounded-lg" />}>
+              <ActiveQuests />
+            </Suspense>
+
+            <section className="mt-8 lg:mt-0" aria-labelledby="guilds-heading">
+              <h2
+                id="guilds-heading"
+                className="text-xs font-medium tracking-widest text-muted-foreground"
+              >
+                所属しているギルド
+              </h2>
+              <div className="mt-3">
+                <GuildList guilds={guilds} />
+              </div>
+              <div className="mt-6 grid grid-cols-2 gap-3">
+                <Button asChild size="lg" className="h-12">
+                  <Link href="/guilds/new">
+                    <Plus aria-hidden />
+                    ギルドを作る
+                  </Link>
+                </Button>
+                <Button asChild size="lg" variant="outline" className="h-12 bg-card">
+                  <Link href="/guilds/join">
+                    <KeyRound aria-hidden />
+                    招待キーで参加
+                  </Link>
+                </Button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </VillageFrame>
+  );
+}
+
+function VillageSkeleton() {
+  return (
+    <div
+      aria-hidden
+      className="-mt-6 -mb-16 mx-[calc(50%-50vw)] h-[clamp(520px,80svh,820px)] animate-pulse bg-gradient-to-b from-[#cfe0e4] to-[#e9e3d3]"
     />
   );
 }
@@ -82,15 +102,12 @@ async function ActiveQuests() {
   const quests = await listMyActiveQuests(user.id);
 
   return (
-    <section className="mt-8" aria-labelledby="quests-heading">
-      <h2
-        id="quests-heading"
-        className="text-xs font-medium tracking-widest text-muted-foreground"
-      >
+    <section aria-labelledby="quests-heading">
+      <h2 id="quests-heading" className="text-xs font-medium tracking-widest text-muted-foreground">
         受注中のクエスト
       </h2>
       {quests.length > 0 ? (
-        <ul className="mt-4 flex flex-col gap-4">
+        <ul className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           {quests.map((q) => (
             <li key={q.id}>
               <QuestCard quest={q} showGuild />
@@ -106,10 +123,7 @@ async function ActiveQuests() {
   );
 }
 
-async function GuildList() {
-  const user = await getCurrentUser();
-  const guilds = await listMyGuilds(user.id);
-
+function GuildList({ guilds }: { guilds: GuildSummary[] }) {
   if (guilds.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-card px-5 py-8 text-center">
@@ -148,15 +162,5 @@ async function GuildList() {
         </li>
       ))}
     </ul>
-  );
-}
-
-function GuildListSkeleton() {
-  return (
-    <div className="flex flex-col gap-3" aria-hidden>
-      {[0, 1].map((i) => (
-        <Skeleton key={i} className="h-[78px] w-full rounded-xl" />
-      ))}
-    </div>
   );
 }

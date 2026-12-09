@@ -41,7 +41,12 @@ async function GuildContent({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeading title={guild.name} description={guild.description} backHref="/home" backLabel="村" />
+      <PageHeading
+        title={guild.name}
+        description={guild.description}
+        backHref="/home"
+        backLabel="村"
+      />
 
       {query.created && (
         <div className="-mt-4 mb-6">
@@ -56,105 +61,116 @@ async function GuildContent({ params, searchParams }: Props) {
         </div>
       )}
 
-      <section aria-labelledby="board-heading">
-        <SectionTitle id="board-heading">クエスト掲示板</SectionTitle>
-        {/* 掲示板（コルクボード風の下地） */}
-        <div className="mt-3 rounded-2xl border border-[#d9c9a6] bg-[#efe4cc] p-3 pt-4 shadow-[inset_0_1px_3px_rgba(60,45,20,0.12)]">
-          {active.length > 0 ? (
-            <ul className="flex flex-col gap-4">
-              {active.map((q) => (
-                <li key={q.id}>
-                  <QuestCard quest={q} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="px-4 py-6 text-center">
-              <ScrollText className="mx-auto size-6 text-[#8a7445]" aria-hidden />
-              <p className="mt-3 font-medium text-ink">
-                {cleared.length > 0 ? "いま募集中のクエストはありません" : "まだクエストがありません"}
-              </p>
-              <p className="mt-1 text-sm leading-relaxed text-[#6b5a3a]">
-                行きたいキャンプをクエストとして貼り出すと、行きたい仲間が受注して集まります。
-              </p>
+      {/* パソコンでは 左：クエスト掲示板 / 右：メンバー・招待・削除 */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10">
+        <section aria-labelledby="board-heading">
+          <SectionTitle id="board-heading">クエスト掲示板</SectionTitle>
+          {/* 掲示板（コルクボード風の下地） */}
+          <div className="mt-3 rounded-2xl border border-[#d9c9a6] bg-[#efe4cc] p-3 pt-4 shadow-[inset_0_1px_3px_rgba(60,45,20,0.12)]">
+            {active.length > 0 ? (
+              <ul className="grid gap-4 md:grid-cols-2">
+                {active.map((q) => (
+                  <li key={q.id}>
+                    <QuestCard quest={q} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="px-4 py-6 text-center">
+                <ScrollText className="mx-auto size-6 text-[#8a7445]" aria-hidden />
+                <p className="mt-3 font-medium text-ink">
+                  {cleared.length > 0
+                    ? "いま募集中のクエストはありません"
+                    : "まだクエストがありません"}
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-[#6b5a3a]">
+                  行きたいキャンプをクエストとして貼り出すと、行きたい仲間が受注して集まります。
+                </p>
+              </div>
+            )}
+          </div>
+          <Button asChild size="lg" className="mt-3 h-12 w-full md:w-auto md:px-8">
+            <Link href={`/guilds/${guild.id}/quests/new`}>
+              <Plus aria-hidden />
+              クエストを貼り出す
+            </Link>
+          </Button>
+
+          {cleared.length > 0 && (
+            <div className="mt-6">
+              <h3 className="text-xs font-medium tracking-widest text-muted-foreground">
+                クリアしたクエスト
+              </h3>
+              <ul className="mt-3 grid gap-3 md:grid-cols-2">
+                {cleared.map((q) => (
+                  <li key={q.id}>
+                    <QuestCard quest={q} />
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
-        </div>
-        <Button asChild size="lg" className="mt-3 h-12 w-full">
-          <Link href={`/guilds/${guild.id}/quests/new`}>
-            <Plus aria-hidden />
-            クエストを貼り出す
-          </Link>
-        </Button>
+        </section>
 
-        {cleared.length > 0 && (
-          <div className="mt-6">
-            <h3 className="text-xs font-medium tracking-widest text-muted-foreground">
-              クリアしたクエスト
-            </h3>
-            <ul className="mt-3 flex flex-col gap-3">
-              {cleared.map((q) => (
-                <li key={q.id}>
-                  <QuestCard quest={q} />
+        <aside className="mt-10 lg:mt-0">
+          <section aria-labelledby="members-heading">
+            <SectionTitle id="members-heading">
+              メンバー <span className="ml-1 text-ink">{guild.members.length}</span>
+            </SectionTitle>
+            <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card">
+              {guild.members.map((member) => (
+                <li key={member.userId} className="flex items-center gap-3 px-4 py-3">
+                  <UserAvatar
+                    name={member.displayName}
+                    src={member.avatarUrl}
+                    seed={member.userId}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-sm text-ink">
+                    {member.displayName}
+                    {member.userId === user.id && (
+                      <span className="ml-1 text-xs text-muted-foreground">（あなた）</span>
+                    )}
+                  </span>
+                  {member.role === "owner" && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2 py-0.5 text-xs text-[#5b4a2c]">
+                      <Crown className="size-3" aria-hidden />
+                      オーナー
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
-          </div>
-        )}
-      </section>
+          </section>
 
-      <section aria-labelledby="members-heading" className="mt-10">
-        <SectionTitle id="members-heading">
-          メンバー <span className="ml-1 text-ink">{guild.members.length}</span>
-        </SectionTitle>
-        <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card">
-          {guild.members.map((member) => (
-            <li key={member.userId} className="flex items-center gap-3 px-4 py-3">
-              <UserAvatar
-                name={member.displayName}
-                src={member.avatarUrl}
-                seed={member.userId}
+          <section aria-labelledby="invite-heading" className="mt-10">
+            <SectionTitle id="invite-heading">仲間を招待する</SectionTitle>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              招待リンクを LINE で送るか、招待キーを伝えてください。
+            </p>
+            <div className="mt-3">
+              <InvitePanel
+                guildId={guild.id}
+                guildName={guild.name}
+                initialCode={guild.inviteCode}
+                canRegenerate={isOwner}
               />
-              <span className="min-w-0 flex-1 truncate text-sm text-ink">
-                {member.displayName}
-                {member.userId === user.id && (
-                  <span className="ml-1 text-xs text-muted-foreground">（あなた）</span>
-                )}
-              </span>
-              {member.role === "owner" && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2 py-0.5 text-xs text-[#5b4a2c]">
-                  <Crown className="size-3" aria-hidden />
-                  オーナー
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+            </div>
+          </section>
 
-      <section aria-labelledby="invite-heading" className="mt-10">
-        <SectionTitle id="invite-heading">仲間を招待する</SectionTitle>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          招待リンクを LINE で送るか、招待キーを伝えてください。
-        </p>
-        <div className="mt-3">
-          <InvitePanel
-            guildId={guild.id}
-            guildName={guild.name}
-            initialCode={guild.inviteCode}
-            canRegenerate={isOwner}
-          />
-        </div>
-      </section>
-
-      {isOwner && (
-        <section aria-labelledby="danger-heading" className="mt-10">
-          <SectionTitle id="danger-heading">ギルドの削除</SectionTitle>
-          <div className="mt-3">
-            <DeleteGuildPanel guildId={guild.id} guildName={guild.name} questCount={quests.length} />
-          </div>
-        </section>
-      )}
+          {isOwner && (
+            <section aria-labelledby="danger-heading" className="mt-10">
+              <SectionTitle id="danger-heading">ギルドの削除</SectionTitle>
+              <div className="mt-3">
+                <DeleteGuildPanel
+                  guildId={guild.id}
+                  guildName={guild.name}
+                  questCount={quests.length}
+                />
+              </div>
+            </section>
+          )}
+        </aside>
+      </div>
     </>
   );
 }

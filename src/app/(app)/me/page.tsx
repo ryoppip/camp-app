@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "マイページ" };
 
 export default function MePage() {
   return (
-    <>
+    <div className="mx-auto w-full max-w-xl">
       <PageHeading title="マイページ" backHref="/home" backLabel="村" />
       <Suspense fallback={<FormSkeleton fields={1} />}>
         <MeContent />
@@ -25,7 +25,7 @@ export default function MePage() {
           ログアウト
         </Button>
       </form>
-    </>
+    </div>
   );
 }
 

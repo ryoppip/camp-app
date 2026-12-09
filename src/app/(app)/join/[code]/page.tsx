@@ -14,9 +14,11 @@ export const metadata: Metadata = { title: "ギルドに参加" };
 
 export default function JoinPage({ params }: PageProps<"/join/[code]">) {
   return (
-    <Suspense fallback={<JoinSkeleton />}>
-      <JoinContent params={params} />
-    </Suspense>
+    <div className="mx-auto w-full max-w-xl">
+      <Suspense fallback={<JoinSkeleton />}>
+        <JoinContent params={params} />
+      </Suspense>
+    </div>
   );
 }
 

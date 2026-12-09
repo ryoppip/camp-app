@@ -39,9 +39,11 @@ type Props = PageProps<"/quests/[questId]/schedule">;
 
 export default function SchedulePage({ params }: Props) {
   return (
-    <Suspense fallback={<QuestSkeleton />}>
-      <ScheduleContent params={params} />
-    </Suspense>
+    <div className="mx-auto w-full max-w-3xl">
+      <Suspense fallback={<QuestSkeleton />}>
+        <ScheduleContent params={params} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -150,12 +152,7 @@ function StepIndicator({ step, decided }: { step: 1 | 2; decided: boolean }) {
             aria-current={active ? "step" : undefined}
             className="flex flex-col gap-1.5"
           >
-            <span
-              className={cn(
-                "h-1 rounded-full",
-                done || active ? "bg-forest" : "bg-border",
-              )}
-            />
+            <span className={cn("h-1 rounded-full", done || active ? "bg-forest" : "bg-border")} />
             <span
               className={cn(
                 "flex items-center gap-1 text-xs",
@@ -348,9 +345,7 @@ function ResultsTable({ quest, view }: { quest: QuestDetail; view: ScheduleView 
                       seed={m.userId}
                       className="size-6 [&_[data-slot=avatar-fallback]]:text-[10px]"
                     />
-                    <span className="max-w-24 truncate">
-                      {m.displayName}
-                    </span>
+                    <span className="max-w-24 truncate">{m.displayName}</span>
                   </span>
                 </th>
                 {view.candidates.map((c) => (
@@ -396,14 +391,16 @@ function LeaderTools({ quest, view }: { quest: QuestDetail; view: ScheduleView }
       {view.step === 1 ? (
         <>
           <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
-            期間の候補を追加できます。回答が集まったら、上の候補の「この期間で日付を決める」で STEP 2 へ進みます。
+            期間の候補を追加できます。回答が集まったら、上の候補の「この期間で日付を決める」で STEP
+            2 へ進みます。
           </p>
           <AddPeriodForm questId={quest.id} />
         </>
       ) : (
         <>
           <p className="mt-1 mb-4 text-xs leading-relaxed text-muted-foreground">
-            {period ? `「${period.label}」の中の` : ""}具体的な日付の候補を追加してください。回答が集まったら「この日程に決定」で決まります。
+            {period ? `「${period.label}」の中の` : ""}
+            具体的な日付の候補を追加してください。回答が集まったら「この日程に決定」で決まります。
           </p>
           <AddDateForm
             questId={quest.id}

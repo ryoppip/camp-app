@@ -25,7 +25,7 @@ export function QuestNav({ questId }: { questId: string }) {
       aria-label="クエストのメニュー"
       className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
-      <ul className="mx-auto grid max-w-md grid-cols-5">
+      <ul className="mx-auto grid max-w-xl grid-cols-5">
         {TABS.map(({ label, icon: Icon, path, ready }) => {
           const href = base + path;
           const active = path === "" ? pathname === base : pathname.startsWith(href);

@@ -46,7 +46,7 @@ async function QuestContent({ params, searchParams }: Props) {
       <QuestHeader quest={quest} />
 
       {query.created && (
-        <div className="mb-6 flex flex-col gap-3">
+        <div className="mb-6 flex max-w-2xl flex-col gap-3">
           <FormAlert tone="success">
             掲示板にクエストを貼り出しました。ギルドの仲間に知らせましょう。
           </FormAlert>
@@ -54,42 +54,51 @@ async function QuestContent({ params, searchParams }: Props) {
         </div>
       )}
 
-      <QuestSheet quest={quest} />
+      {/* パソコンでは 左：依頼書と日程 / 右：参加者と依頼主メニュー */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10">
+        <div>
+          <QuestSheet quest={quest} />
 
-      <div className="mt-5">
-        <AcceptArea quest={quest} />
-      </div>
+          <div className="mt-5">
+            <AcceptArea quest={quest} />
+          </div>
 
-      {quest.status !== "cleared" && (
-        <div className="mt-8">
-          <StageSteps quest={quest} />
+          {quest.status !== "cleared" && (
+            <div className="mt-8">
+              <StageSteps quest={quest} />
+            </div>
+          )}
+
+          {quest.startDate && quest.status !== "planning" ? (
+            <DecidedBanner quest={quest} href={schedulePath} />
+          ) : (
+            view && <NextAction quest={quest} view={view} href={schedulePath} />
+          )}
+
+          {view && quest.status === "planning" && view.candidates.length > 0 && (
+            <Section
+              title={
+                view.step === 1
+                  ? "日程調整（STEP 1：期間）"
+                  : `日程調整（STEP 2：${view.selectedPeriod?.label ?? "日付"}）`
+              }
+              action={<SectionLink href={schedulePath}>すべて見る</SectionLink>}
+            >
+              <TopCandidates view={view} />
+            </Section>
+          )}
         </div>
-      )}
 
-      {quest.startDate && quest.status !== "planning" ? (
-        <DecidedBanner quest={quest} href={schedulePath} />
-      ) : (
-        view && <NextAction quest={quest} view={view} href={schedulePath} />
-      )}
+        <aside className="lg:sticky lg:top-20 lg:[&>section:first-child]:mt-0">
+          <Section
+            title={`参加者　${quest.members.length}${quest.capacity ? ` / ${quest.capacity}` : ""}人`}
+          >
+            <MemberList quest={quest} view={view} />
+          </Section>
 
-      {view && quest.status === "planning" && view.candidates.length > 0 && (
-        <Section
-          title={
-            view.step === 1
-              ? "日程調整（STEP 1：期間）"
-              : `日程調整（STEP 2：${view.selectedPeriod?.label ?? "日付"}）`
-          }
-          action={<SectionLink href={schedulePath}>すべて見る</SectionLink>}
-        >
-          <TopCandidates view={view} />
-        </Section>
-      )}
-
-      <Section title={`参加者　${quest.members.length}${quest.capacity ? ` / ${quest.capacity}` : ""}人`}>
-        <MemberList quest={quest} view={view} />
-      </Section>
-
-      {quest.isLeader && <LeaderMenu quest={quest} />}
+          {quest.isLeader && <LeaderMenu quest={quest} />}
+        </aside>
+      </div>
     </>
   );
 }
@@ -198,7 +207,10 @@ function AcceptArea({ quest }: { quest: QuestDetail }) {
     );
   }
 
-  const { open, label } = recruitLabel({ ...quest, memberCount: quest.members.length });
+  const { open, label } = recruitLabel({
+    ...quest,
+    memberCount: quest.members.length,
+  });
   if (!open) {
     return (
       <p className="rounded-xl border border-border bg-muted/60 px-4 py-3 text-center text-sm text-muted-foreground">
@@ -368,7 +380,8 @@ function TopCandidates({ view }: { view: ScheduleView }) {
 
 function MemberList({ quest, view }: { quest: QuestDetail; view: ScheduleView | null }) {
   const unanswered = new Set(view?.unansweredMembers.map((m) => m.userId));
-  const showAnswers = Boolean(view) && quest.status === "planning" && (view?.candidates.length ?? 0) > 0;
+  const showAnswers =
+    Boolean(view) && quest.status === "planning" && (view?.candidates.length ?? 0) > 0;
 
   return (
     <ul className="divide-y divide-border rounded-xl border border-border bg-card">

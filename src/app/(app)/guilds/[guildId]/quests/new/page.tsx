@@ -15,9 +15,11 @@ type Props = PageProps<"/guilds/[guildId]/quests/new">;
 
 export default function NewQuestPage({ params }: Props) {
   return (
-    <Suspense fallback={<FormSkeleton fields={3} />}>
-      <NewQuestContent params={params} />
-    </Suspense>
+    <div className="mx-auto w-full max-w-xl">
+      <Suspense fallback={<FormSkeleton fields={3} />}>
+        <NewQuestContent params={params} />
+      </Suspense>
+    </div>
   );
 }
 

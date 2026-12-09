@@ -144,6 +144,9 @@
   .vs-drift {
     animation: vs-drift 80s linear infinite;
   }
+  .vs-cloud {
+    animation: vs-cloud 120s linear infinite;
+  }
   .vs-firefly {
     opacity: 0;
     animation: vs-firefly 7s ease-in-out infinite;
@@ -186,6 +189,10 @@
   from { transform: translateX(-60px); }
   to { transform: translateX(460px); }
 }
+@keyframes vs-cloud {
+  from { transform: translateX(-30vw); }
+  to { transform: translateX(110vw); }
+}
 @keyframes vs-firefly {
   0%, 100% { transform: translate(0, 0); opacity: 0; }
   20% { opacity: 1; }
@@ -204,7 +211,7 @@
 /* 視差効果を減らす設定では、景色を止めて表示する */
 @media (prefers-reduced-motion: reduce) {
   .vs-flame, .vs-glow, .vs-spark, .vs-smoke, .vs-twinkle,
-  .vs-drift, .vs-firefly, .vs-flag, .vs-lamp {
+  .vs-drift, .vs-cloud, .vs-firefly, .vs-flag, .vs-lamp {
     animation: none;
   }
   .vs-firefly { opacity: 0.8; }
