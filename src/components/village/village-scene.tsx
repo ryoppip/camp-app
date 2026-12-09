@@ -7,10 +7,11 @@ import { cn } from "@/lib/utils";
  * 村（ホーム）の景色。画面いっぱいのキャンプ場を SVG と CSS のアニメーションで描く。
  *
  * - VillageBackdrop: 空・太陽や月・星・雲・山並み・森。画面に固定され、スクロールしても動かない
- * - VillageStage   : 手前の草地・焚き火・テント（＝所属ギルド）。ページと一緒にスクロールする
+ * - VillageStage   : 手前の草地・焚き火・旗飾り・小屋・テント（＝所属ギルド）。ページと一緒にスクロールする
  *   → 奥が止まり手前だけ動くので、奥行きが出る
  *
  * 2つの層の位置は、VillageFrame が設定する CSS 変数（--vs-hero-h / --vs-fg-h）でそろえる。
+ * --vs-k はパソコンで手前の景色とテントを大きくする倍率。
  * 景色の横幅は 2400 の座標で描き、画面の幅に合わせて中央を切り出す（スマホは中央だけが見える）。
  * 動きは globals.css の .vs-* クラス（視差効果を減らす設定では止まる）。
  */
@@ -161,7 +162,7 @@ export function VillageFrame({
   return (
     <div
       data-time={timeOfDay}
-      className="relative -mt-6 -mb-16 mx-[calc(50%-50vw)] flex flex-1 flex-col [--vs-fg-h:250px] [--vs-hero-h:clamp(520px,80svh,820px)] lg:[--vs-fg-h:300px]"
+      className="relative -mt-6 -mb-16 mx-[calc(50%-50vw)] flex flex-1 flex-col [--vs-k:1] [--vs-fg-h:calc(320px*var(--vs-k))] [--vs-hero-h:clamp(500px,74svh,760px)] lg:[--vs-k:1.2]"
       style={{ backgroundColor: PALETTES[timeOfDay].ground }}
     >
       {children}
@@ -280,49 +281,81 @@ function Cloud({ className, style }: { className?: string; style?: CSSProperties
 
 export type VillageTent = { id: string; name: string };
 
-// テントの置き場所。焚き火（中央）からの距離 px。画面が広いほど外側まで並ぶ
-const TENT_SLOTS = [
-  { x: -135, bottom: 30, scale: 1, hide: "" },
-  { x: 135, bottom: 30, scale: 1, hide: "" },
-  { x: -74, bottom: 88, scale: 0.72, hide: "" },
-  { x: 74, bottom: 88, scale: 0.72, hide: "" },
-  { x: -300, bottom: 44, scale: 0.95, hide: "max-md:hidden" },
-  { x: 300, bottom: 44, scale: 0.95, hide: "max-md:hidden" },
-  { x: -450, bottom: 92, scale: 0.78, hide: "max-lg:hidden" },
-  { x: 450, bottom: 92, scale: 0.78, hide: "max-lg:hidden" },
-  { x: -580, bottom: 38, scale: 1, hide: "max-xl:hidden" },
-  { x: 580, bottom: 38, scale: 1, hide: "max-xl:hidden" },
-];
-const TENT_COLORS = ["#2F4A3A", "#C8743A", "#cdb27f", "#4f7f80", "#8a5a44", "#6d7f4a"];
+/** ギルドのテントの色。村のテントと一覧のアイコンで同じ色を使う */
+export const TENT_COLORS = ["#2F4A3A", "#C8743A", "#b39457", "#4f7f80", "#8a5a44", "#6d7f4a"];
+export function tentColor(index: number) {
+  return TENT_COLORS[index % TENT_COLORS.length];
+}
 
-/** 手前の景色（見出し・草地・焚き火・テント）。ページと一緒にスクロールする */
-export function VillageStage({
-  timeOfDay,
-  tents,
-}: {
-  timeOfDay: TimeOfDay;
-  tents: VillageTent[];
-}) {
+// テントの置き場所。焚き火（中央）からの距離と地面からの高さ（スマホ基準の px。--vs-k 倍される）。
+// 手前の列（bottom が小さい）と、焚き火の奥の列。画面が広いほど外側まで並ぶ
+const TENT_SLOTS = [
+  { x: -128, bottom: 14, scale: 1, hide: "" },
+  { x: 128, bottom: 14, scale: 1, hide: "" },
+  { x: -70, bottom: 150, scale: 0.68, hide: "" },
+  { x: 70, bottom: 150, scale: 0.68, hide: "" },
+  { x: -290, bottom: 40, scale: 0.9, hide: "max-md:hidden" },
+  { x: 290, bottom: 40, scale: 0.9, hide: "max-md:hidden" },
+  { x: -225, bottom: 160, scale: 0.62, hide: "max-md:hidden" },
+  { x: 225, bottom: 160, scale: 0.62, hide: "max-md:hidden" },
+  { x: -440, bottom: 22, scale: 0.95, hide: "max-xl:hidden" },
+  { x: 440, bottom: 22, scale: 0.95, hide: "max-xl:hidden" },
+  { x: -395, bottom: 150, scale: 0.62, hide: "max-xl:hidden" },
+  { x: 395, bottom: 150, scale: 0.62, hide: "max-xl:hidden" },
+];
+
+// 草むら（手前の草地に散らす）
+const TUFTS = Array.from({ length: 60 }, (_, i) => ({
+  x: 560 + rand(i + 8000) * 1280,
+  y: 92 + rand(i + 8100) * 200,
+  s: 0.7 + rand(i + 8200) * 0.7,
+})).filter((t) => Math.abs(t.x - 1200) > 70 || t.y < 200);
+
+// 小さな花（朝と昼だけ）
+const FLOWERS = Array.from({ length: 26 }, (_, i) => ({
+  x: 600 + rand(i + 8300) * 1200,
+  y: 110 + rand(i + 8400) * 180,
+  c: ["#f4e3a1", "#ffffff", "#e9a6a0"][i % 3],
+})).filter((f) => Math.abs(f.x - 1200) > 80);
+
+// 旗飾り（ガーランド）を張る柱
+const POLES = [-520, -175, 175, 520].map((dx) => 1200 + dx);
+const GARLAND = (() => {
+  const top = 22;
+  const sag = 18;
+  const segments: { d: string; flags: { x: number; y: number }[] }[] = [];
+  for (let i = 0; i < POLES.length - 1; i++) {
+    const a = POLES[i];
+    const b = POLES[i + 1];
+    const c = (a + b) / 2;
+    const cy = top + sag * 2;
+    const flags: { x: number; y: number }[] = [];
+    const n = Math.round((b - a) / 26);
+    for (let j = 1; j < n; j++) {
+      const t = j / n;
+      flags.push({
+        x: (1 - t) ** 2 * a + 2 * t * (1 - t) * c + t ** 2 * b,
+        y: (1 - t) ** 2 * top + 2 * t * (1 - t) * cy + t ** 2 * top,
+      });
+    }
+    segments.push({ d: `M${a} ${top} Q${c} ${cy} ${b} ${top}`, flags });
+  }
+  return segments;
+})();
+const FLAG_COLORS = ["#C8743A", "#f0d9a8", "#4f7f80", "#e9a6a0", "#6d7f4a"];
+
+/** 手前の景色（草地・焚き火・テント）。ページと一緒にスクロールする */
+export function VillageStage({ timeOfDay, tents }: { timeOfDay: TimeOfDay; tents: VillageTent[] }) {
   const p = PALETTES[timeOfDay];
 
   return (
-    <section aria-label="村" className="relative h-[var(--vs-hero-h)] select-none">
-      {/* 見出し */}
-      <div
-        className={cn(
-          "relative mx-auto w-full max-w-6xl px-5 pt-7 lg:px-8 lg:pt-14",
-          p.dark ? "text-paper" : "text-ink",
-        )}
-      >
-        <h1
-          className={cn(
-            "text-[10px] font-bold tracking-[0.3em] lg:text-xs",
-            p.dark ? "text-[#f3c79a]" : "text-ember",
-          )}
-        >
-          VILLAGE｜村
-        </h1>
-      </div>
+    <section
+      aria-labelledby="village-heading"
+      className="relative h-[var(--vs-hero-h)] select-none"
+    >
+      <h1 id="village-heading" className="sr-only">
+        村
+      </h1>
 
       {/* 手前の草地と焚き火 */}
       <svg
@@ -339,35 +372,98 @@ export function VillageStage({
           </radialGradient>
         </defs>
 
+        {/* 旗飾りの柱と紐（草地の奥） */}
+        <g>
+          {POLES.map((x) => (
+            <g key={x}>
+              <rect x={x - 1.6} y="18" width="3.2" height="70" rx="1.2" fill="#5b4a2c" />
+              <circle cx={x} cy="18" r="2.6" fill="#5b4a2c" />
+            </g>
+          ))}
+          {GARLAND.map((seg, i) => (
+            <g key={i}>
+              <path
+                d={seg.d}
+                fill="none"
+                stroke={p.dark ? "#c9c2ad" : "#6b5a3e"}
+                strokeWidth="0.9"
+              />
+              {seg.flags.map((fl, j) =>
+                p.dark ? (
+                  <circle
+                    key={j}
+                    cx={fl.x}
+                    cy={fl.y + 2}
+                    r="2.4"
+                    fill="#ffd98a"
+                    className="vs-lamp"
+                    style={{ animationDelay: `${(j % 4) * 0.6}s` }}
+                  />
+                ) : (
+                  <path
+                    key={j}
+                    d={`M${fl.x - 5} ${fl.y} L${fl.x + 5} ${fl.y} L${fl.x} ${fl.y + 11} Z`}
+                    fill={FLAG_COLORS[(i * 3 + j) % FLAG_COLORS.length]}
+                  />
+                ),
+              )}
+            </g>
+          ))}
+        </g>
+
         {/* 草地 */}
         <path d="M-100 300 L-100 78 Q600 34 1200 54 T2500 70 L2500 300 Z" fill={p.ground} />
-        <ellipse cx="1200" cy="252" rx="380" ry="44" fill={p.clearing} />
-
-        {/* 焚き火の明かり */}
-        <circle
-          cx="1200"
-          cy="262"
-          r="120"
-          fill="url(#vs-fireglow)"
-          className="vs-glow"
-          style={{ "--vs-glow": p.glow } as CSSProperties}
+        <ellipse cx="1200" cy="250" rx="430" ry="56" fill={p.clearing} />
+        {/* 焚き火へ続く小道 */}
+        <path
+          d="M1150 300 C1170 290 1180 282 1188 276 L1212 276 C1220 282 1230 290 1250 300 Z"
+          fill={p.clearing}
         />
 
-        {/* 煙 */}
-        {[0, 2, 4].map((d) => (
-          <circle
-            key={d}
-            cx="1200"
-            cy="232"
-            r="6"
-            fill={p.dark ? "#9aa3ad" : "#ffffff"}
-            className="vs-smoke"
-            style={{ animationDelay: `${d}s` }}
-          />
-        ))}
+        {/* 草むらと花 */}
+        <g
+          stroke={p.dark ? "#2c3a36" : "#7f9563"}
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          fill="none"
+        >
+          {TUFTS.map((t, i) => (
+            <path
+              key={i}
+              d={`M${t.x - 4 * t.s} ${t.y - 7 * t.s} L${t.x} ${t.y} L${t.x + 4 * t.s} ${t.y - 8 * t.s} M${t.x} ${t.y} L${t.x + 0.5} ${t.y - 10 * t.s}`}
+            />
+          ))}
+        </g>
+        {!p.dark &&
+          FLOWERS.map((fl, i) => <circle key={i} cx={fl.x} cy={fl.y} r="2" fill={fl.c} />)}
 
-        {/* 焚き火 */}
-        <g>
+        {/* 村の小屋（広い画面で見える） */}
+        <Cabin x={690} y={96} dark={p.dark} />
+        <Cabin x={1690} y={100} dark={p.dark} flip />
+
+        {/* 焚き火まわり（明かり・煙・火・火の粉）を 1.55 倍で描く */}
+        <g transform="translate(1200 276) scale(1.55) translate(-1200 -276)">
+          <circle
+            cx="1200"
+            cy="262"
+            r="120"
+            fill="url(#vs-fireglow)"
+            className="vs-glow"
+            style={{ "--vs-glow": p.glow } as CSSProperties}
+          />
+
+          {[0, 2, 4].map((d) => (
+            <circle
+              key={d}
+              cx="1200"
+              cy="222"
+              r="4"
+              fill={p.dark ? "#9aa3ad" : "#ffffff"}
+              className="vs-smoke"
+              style={{ animationDelay: `${d}s` }}
+            />
+          ))}
+
           <ellipse cx="1200" cy="276" rx="32" ry="6" fill="#000000" opacity="0.18" />
           {[-27, -15, 0, 15, 27].map((dx, i) => (
             <ellipse
@@ -414,20 +510,19 @@ export function VillageStage({
             d="M1200 270 C1193 262 1194 254 1200 245 C1206 254 1207 262 1200 270 Z"
             fill="#ffdc85"
           />
-        </g>
 
-        {/* 火の粉 */}
-        {SPARKS.map((s, i) => (
-          <circle
-            key={i}
-            cx="1200"
-            cy="232"
-            r="1.5"
-            fill="#ffd27a"
-            className="vs-spark"
-            style={{ "--vs-dx": `${s.dx}px`, animationDelay: `${s.delay}s` } as CSSProperties}
-          />
-        ))}
+          {SPARKS.map((s, i) => (
+            <circle
+              key={i}
+              cx="1200"
+              cy="228"
+              r="1.3"
+              fill="#ffd27a"
+              className="vs-spark"
+              style={{ "--vs-dx": `${s.dx}px`, animationDelay: `${s.delay}s` } as CSSProperties}
+            />
+          ))}
+        </g>
 
         {/* 蛍 */}
         {p.dark &&
@@ -453,7 +548,7 @@ export function VillageStage({
               key={tent.id}
               href={`/guilds/${tent.id}`}
               label={tent.name}
-              color={TENT_COLORS[i % TENT_COLORS.length]}
+              color={tentColor(i)}
               slot={TENT_SLOTS[i]}
               lit={p.dark}
               flagDelay={i * 0.4}
@@ -463,6 +558,52 @@ export function VillageStage({
         <Tent href="/guilds/new" label="ギルドを作る" slot={TENT_SLOTS[0]} lit={p.dark} empty />
       )}
     </section>
+  );
+}
+
+function Cabin({
+  x,
+  y,
+  dark,
+  flip = false,
+}: {
+  x: number;
+  y: number;
+  dark: boolean;
+  flip?: boolean;
+}) {
+  return (
+    <g transform={`translate(${x} ${y})${flip ? " scale(-1 1)" : ""}`}>
+      <ellipse cx="0" cy="1" rx="40" ry="4" fill="#000000" opacity="0.15" />
+      {/* 壁 */}
+      <rect x="-30" y="-30" width="60" height="31" fill={dark ? "#4a3a2c" : "#9b6f48"} />
+      {[-22, -14, -6, 2, 10, 18].map((dy) => (
+        <line
+          key={dy}
+          x1="-30"
+          x2="30"
+          y1={dy - 8}
+          y2={dy - 8}
+          stroke="#000000"
+          strokeOpacity="0.14"
+          strokeWidth="1"
+        />
+      ))}
+      {/* 屋根 */}
+      <path d="M-38 -28 L0 -56 L38 -28 Z" fill={dark ? "#2b2622" : "#5b4030"} />
+      {/* 煙突 */}
+      <rect x="14" y="-54" width="7" height="16" fill={dark ? "#3b332c" : "#6d5242"} />
+      {/* 窓と扉 */}
+      <rect
+        x="-22"
+        y="-20"
+        width="12"
+        height="10"
+        fill={dark ? "#ffcf86" : "#cfe0e4"}
+        className={dark ? "vs-lamp" : undefined}
+      />
+      <rect x="6" y="-19" width="12" height="20" fill={dark ? "#1f1915" : "#5b4030"} />
+    </g>
   );
 }
 
@@ -491,12 +632,17 @@ function Tent({
         "group absolute flex -translate-x-1/2 flex-col items-center outline-none",
         slot.hide,
       )}
-      style={{ left: `calc(50% + ${slot.x}px)`, bottom: slot.bottom, width: 96 * slot.scale }}
+      style={{
+        left: `calc(50% + ${slot.x}px * var(--vs-k))`,
+        bottom: `calc(${slot.bottom}px * var(--vs-k))`,
+        width: `calc(${Math.round(124 * slot.scale)}px * var(--vs-k))`,
+        zIndex: 300 - slot.bottom,
+      }}
     >
       <span
         className={cn(
-          "mb-1 max-w-[7.5rem] truncate rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium shadow-sm transition-transform group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-ember",
-          lit ? "bg-ink/70 text-paper" : "bg-paper/90 text-ink",
+          "mb-1 max-w-[9rem] truncate rounded-full px-2.5 py-0.5 text-xs leading-5 font-medium shadow-sm transition-transform group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-ember lg:text-[13px]",
+          lit ? "bg-ink/75 text-paper" : "bg-paper/95 text-ink",
         )}
       >
         {label}
@@ -506,7 +652,7 @@ function Tent({
         className="w-full transition-transform duration-300 group-hover:-translate-y-0.5 group-active:scale-95"
         aria-hidden
       >
-        <ellipse cx="40" cy="57" rx="36" ry="3.5" fill="#000000" opacity="0.18" />
+        <ellipse cx="40" cy="57" rx="38" ry="3.5" fill="#000000" opacity="0.2" />
         {empty ? (
           <>
             <path
@@ -527,6 +673,13 @@ function Tent({
           </>
         ) : (
           <>
+            {/* 張り綱 */}
+            <path
+              d="M14 44 L1 57 M66 44 L79 57"
+              stroke={lit ? "#8b8b84" : "#5b4a2c"}
+              strokeWidth="0.6"
+              opacity="0.8"
+            />
             <line x1="40" y1="10" x2="40" y2="1" stroke="#5b4a2c" strokeWidth="1.4" />
             <path
               className="vs-flag"
@@ -536,6 +689,7 @@ function Tent({
             />
             <path d="M5 56 L40 10 L75 56 Z" fill={color} />
             <path d="M40 10 L75 56 L40 56 Z" fill="#000000" opacity="0.16" />
+            <path d="M40 10 L5 56 L9 56 Z" fill="#ffffff" opacity="0.12" />
             <path
               d="M29 56 L40 30 L51 56 Z"
               fill={lit ? "#ffcf86" : "#1d2a22"}

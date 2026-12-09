@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
-import { ChevronRight, KeyRound, Plus, Users } from "lucide-react";
+import { Suspense, type ReactNode } from "react";
+import { ChevronRight, Flame, KeyRound, Plus, Tent, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/auth";
@@ -10,6 +10,7 @@ import { listMyActiveQuests } from "@/lib/data/quests";
 import { QuestCard } from "@/components/quest/quest-card";
 import {
   PALETTES,
+  tentColor,
   VillageBackdrop,
   VillageFrame,
   VillageStage,
@@ -42,26 +43,20 @@ async function Village({ searchParams }: Pick<PageProps<"/home">, "searchParams"
   return (
     <VillageFrame timeOfDay={timeOfDay}>
       <VillageBackdrop timeOfDay={timeOfDay} />
-      <VillageStage
-        timeOfDay={timeOfDay}
-        tents={guilds.map((g) => ({ id: g.id, name: g.name }))}
-      />
+      <VillageStage timeOfDay={timeOfDay} tents={guilds.map((g) => ({ id: g.id, name: g.name }))} />
 
       {/* 草地の上に置くパネル（relative で、固定の景色より手前に出す） */}
       <div className="relative flex-1" style={{ backgroundColor: PALETTES[timeOfDay].ground }}>
         <div className="mx-auto w-full max-w-6xl px-3 pb-16 lg:px-8">
-          <div className="rounded-3xl bg-paper/95 px-5 py-6 shadow-[0_10px_40px_-12px_rgba(0,0,0,0.35)] backdrop-blur lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10 lg:p-8">
+          <div className="-mt-2 rounded-3xl border-t-4 border-[#8a5a44] bg-paper/95 px-5 py-6 shadow-[0_10px_40px_-12px_rgba(0,0,0,0.35)] backdrop-blur lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10 lg:p-8">
             <Suspense fallback={<Skeleton className="h-36 w-full rounded-lg" />}>
               <ActiveQuests />
             </Suspense>
 
             <section className="mt-8 lg:mt-0" aria-labelledby="guilds-heading">
-              <h2
-                id="guilds-heading"
-                className="text-xs font-medium tracking-widest text-muted-foreground"
-              >
+              <SectionHeading id="guilds-heading" icon={<Tent aria-hidden />}>
                 所属しているギルド
-              </h2>
+              </SectionHeading>
               <div className="mt-3">
                 <GuildList guilds={guilds} />
               </div>
@@ -91,8 +86,28 @@ function VillageSkeleton() {
   return (
     <div
       aria-hidden
-      className="-mt-6 -mb-16 mx-[calc(50%-50vw)] h-[clamp(520px,80svh,820px)] animate-pulse bg-gradient-to-b from-[#cfe0e4] to-[#e9e3d3]"
+      className="-mt-6 -mb-16 mx-[calc(50%-50vw)] h-[clamp(500px,74svh,760px)] animate-pulse bg-gradient-to-b from-[#cfe0e4] to-[#e9e3d3]"
     />
+  );
+}
+
+function SectionHeading({
+  id,
+  icon,
+  children,
+}: {
+  id: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <h2
+      id={id}
+      className="flex items-center gap-2 font-heading text-lg font-bold text-ink [&_svg]:size-5 [&_svg]:text-ember"
+    >
+      {icon}
+      {children}
+    </h2>
   );
 }
 
@@ -102,9 +117,9 @@ async function ActiveQuests() {
 
   return (
     <section aria-labelledby="quests-heading">
-      <h2 id="quests-heading" className="text-xs font-medium tracking-widest text-muted-foreground">
+      <SectionHeading id="quests-heading" icon={<Flame aria-hidden />}>
         受注中のクエスト
-      </h2>
+      </SectionHeading>
       {quests.length > 0 ? (
         <ul className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           {quests.map((q) => (
@@ -136,17 +151,22 @@ function GuildList({ guilds }: { guilds: GuildSummary[] }) {
 
   return (
     <ul className="flex flex-col gap-3">
-      {guilds.map((guild) => (
+      {guilds.map((guild, i) => (
         <li key={guild.id}>
           <Link
             href={`/guilds/${guild.id}`}
             className="flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-4 transition-colors hover:bg-forest-soft/50 active:bg-forest-soft"
           >
+            {/* 村に立っているテントと同じ色 */}
             <span
               aria-hidden
-              className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-forest font-heading text-lg font-bold text-paper"
+              className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-forest-soft/60"
             >
-              {Array.from(guild.name)[0]}
+              <svg viewBox="0 0 80 60" className="w-8">
+                <path d="M5 56 L40 10 L75 56 Z" fill={tentColor(i)} />
+                <path d="M40 10 L75 56 L40 56 Z" fill="#000000" opacity="0.16" />
+                <path d="M29 56 L40 30 L51 56 Z" fill="#1d2a22" />
+              </svg>
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium text-ink">{guild.name}</p>
