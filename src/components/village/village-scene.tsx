@@ -74,13 +74,6 @@ export const PALETTES: Record<TimeOfDay, Palette> = {
   },
 };
 
-const GREETING: Record<TimeOfDay, { hello: string; line: string }> = {
-  morning: { hello: "おはようございます", line: "朝の焚き火で、コーヒーでもどうぞ。" },
-  day: { hello: "こんにちは", line: "焚き火のそばで、次のキャンプの相談をしよう。" },
-  evening: { hello: "こんばんは", line: "夕焼けの村へ、おかえりなさい。" },
-  night: { hello: "こんばんは", line: "焚き火を囲んで、次の冒険の話をしよう。" },
-};
-
 /** 0〜1 の疑似乱数（同じ入力なら毎回同じ値） */
 function rand(n: number) {
   const x = Math.sin(n * 12.9898) * 43758.5453;
@@ -302,50 +295,33 @@ const TENT_SLOTS = [
 ];
 const TENT_COLORS = ["#2F4A3A", "#C8743A", "#cdb27f", "#4f7f80", "#8a5a44", "#6d7f4a"];
 
-/** 手前の景色（挨拶・草地・焚き火・テント）。ページと一緒にスクロールする */
+/** 手前の景色（見出し・草地・焚き火・テント）。ページと一緒にスクロールする */
 export function VillageStage({
   timeOfDay,
-  userName,
   tents,
 }: {
   timeOfDay: TimeOfDay;
-  userName: string;
   tents: VillageTent[];
 }) {
   const p = PALETTES[timeOfDay];
-  const greeting = GREETING[timeOfDay];
 
   return (
     <section aria-label="村" className="relative h-[var(--vs-hero-h)] select-none">
-      {/* 挨拶 */}
+      {/* 見出し */}
       <div
         className={cn(
           "relative mx-auto w-full max-w-6xl px-5 pt-7 lg:px-8 lg:pt-14",
           p.dark ? "text-paper" : "text-ink",
         )}
       >
-        <p
+        <h1
           className={cn(
             "text-[10px] font-bold tracking-[0.3em] lg:text-xs",
             p.dark ? "text-[#f3c79a]" : "text-ember",
           )}
         >
           VILLAGE｜村
-        </p>
-        <h1
-          className={cn(
-            "mt-1 font-heading text-2xl leading-snug font-bold md:text-4xl lg:text-5xl",
-            p.dark
-              ? "[text-shadow:0_1px_10px_rgba(0,0,0,0.4)]"
-              : "[text-shadow:0_1px_10px_rgba(255,255,255,0.5)]",
-          )}
-        >
-          {greeting.hello}、<wbr />
-          {userName}さん
         </h1>
-        <p className={cn("mt-2 text-sm md:text-base", p.dark ? "text-paper/80" : "text-ink/70")}>
-          {greeting.line}
-        </p>
       </div>
 
       {/* 手前の草地と焚き火 */}

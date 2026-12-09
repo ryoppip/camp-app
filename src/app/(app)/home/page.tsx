@@ -44,7 +44,6 @@ async function Village({ searchParams }: Pick<PageProps<"/home">, "searchParams"
       <VillageBackdrop timeOfDay={timeOfDay} />
       <VillageStage
         timeOfDay={timeOfDay}
-        userName={user.displayName}
         tents={guilds.map((g) => ({ id: g.id, name: g.name }))}
       />
 
