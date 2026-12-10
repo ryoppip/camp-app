@@ -13,6 +13,14 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
         </Link>
       </header>
       <main className="flex flex-1 flex-col pt-6 pb-12">{children}</main>
+      <footer className="flex justify-center gap-4 pb-6 text-xs text-muted-foreground">
+        <Link href="/privacy" className="underline underline-offset-4">
+          プライバシーポリシー
+        </Link>
+        <Link href="/terms" className="underline underline-offset-4">
+          利用規約
+        </Link>
+      </footer>
     </div>
   );
 }

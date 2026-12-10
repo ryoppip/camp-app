@@ -76,7 +76,15 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="py-6 text-center text-xs text-muted-foreground">
+      <footer className="flex flex-col items-center gap-2 py-6 text-xs text-muted-foreground">
+        <div className="flex gap-4">
+          <Link href="/privacy" className="underline underline-offset-4">
+            プライバシーポリシー
+          </Link>
+          <Link href="/terms" className="underline underline-offset-4">
+            利用規約
+          </Link>
+        </div>
         © CAMP GUILD
       </footer>
     </div>
