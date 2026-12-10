@@ -10,7 +10,7 @@ export default function LoginPage() {
     <>
       <h1 className="font-heading text-2xl font-bold text-ink">おかえりなさい</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        メールアドレスとパスワードでログインします。
+        Google アカウントか、メールアドレスとパスワードでログインします。
       </p>
       <div className="mt-8">
         <Suspense fallback={<FormSkeleton fields={2} />}>

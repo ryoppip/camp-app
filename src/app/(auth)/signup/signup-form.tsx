@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
+import { GoogleLogin } from "@/components/auth/google-login";
 import { FormAlert, SubmitButton, TextField } from "@/components/form/form-parts";
 import type { FormState } from "@/lib/validators";
 import { signup } from "../actions";
@@ -26,54 +27,57 @@ export function SignupForm() {
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-5" noValidate>
-      {state.error && <FormAlert tone="error">{state.error}</FormAlert>}
+    <div className="flex flex-col gap-5">
+      <GoogleLogin next={next} />
+      <form action={formAction} className="flex flex-col gap-5" noValidate>
+        {state.error && <FormAlert tone="error">{state.error}</FormAlert>}
 
-      <input type="hidden" name="next" value={next} />
-      <TextField
-        name="displayName"
-        label="表示名"
-        autoComplete="nickname"
-        placeholder="例：たろう"
-        hint="ギルドの仲間に表示される名前です。あとから変えられます。"
-        maxLength={30}
-        defaultValue={state.values?.displayName}
-        errors={state.fieldErrors?.displayName}
-        required
-      />
-      <TextField
-        name="email"
-        label="メールアドレス"
-        type="email"
-        autoComplete="email"
-        inputMode="email"
-        defaultValue={state.values?.email}
-        errors={state.fieldErrors?.email}
-        required
-      />
-      <TextField
-        name="password"
-        label="パスワード"
-        type="password"
-        autoComplete="new-password"
-        hint="8文字以上"
-        errors={state.fieldErrors?.password}
-        required
-      />
+        <input type="hidden" name="next" value={next} />
+        <TextField
+          name="displayName"
+          label="表示名"
+          autoComplete="nickname"
+          placeholder="例：たろう"
+          hint="ギルドの仲間に表示される名前です。あとから変えられます。"
+          maxLength={30}
+          defaultValue={state.values?.displayName}
+          errors={state.fieldErrors?.displayName}
+          required
+        />
+        <TextField
+          name="email"
+          label="メールアドレス"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          defaultValue={state.values?.email}
+          errors={state.fieldErrors?.email}
+          required
+        />
+        <TextField
+          name="password"
+          label="パスワード"
+          type="password"
+          autoComplete="new-password"
+          hint="8文字以上"
+          errors={state.fieldErrors?.password}
+          required
+        />
 
-      <SubmitButton pending={pending} className="mt-2">
-        登録する
-      </SubmitButton>
+        <SubmitButton pending={pending} className="mt-2">
+          登録する
+        </SubmitButton>
 
-      <p className="text-center text-sm text-muted-foreground">
-        アカウントをお持ちの方は{" "}
-        <Link
-          href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}
-          className="font-medium text-forest underline underline-offset-4"
-        >
-          ログイン
-        </Link>
-      </p>
-    </form>
+        <p className="text-center text-sm text-muted-foreground">
+          アカウントをお持ちの方は{" "}
+          <Link
+            href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}
+            className="font-medium text-forest underline underline-offset-4"
+          >
+            ログイン
+          </Link>
+        </p>
+      </form>
+    </div>
   );
 }

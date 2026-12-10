@@ -97,6 +97,22 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
   };
 }
 
+/** Google でログイン（初めてならそのまま登録）。Google の画面へ移り、/auth/callback に戻ってくる */
+export async function loginWithGoogle(formData: FormData) {
+  const next = safeNext(formData.get("next"));
+  const origin = (await headers()).get("origin") ?? "";
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}` },
+  });
+  if (error || !data.url) {
+    redirect("/login?error=google");
+  }
+  redirect(data.url);
+}
+
 export async function logout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
