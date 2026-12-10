@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  * 村（ホーム）の景色。画面いっぱいのキャンプ場を SVG と CSS のアニメーションで描く。
  *
  * - VillageBackdrop: 空・太陽や月・星・雲・山並み・森。画面に固定され、スクロールしても動かない
- * - VillageStage   : 手前の草地・焚き火・テント（＝所属ギルド）。ページと一緒にスクロールする
+ * - VillageStage   : 手前の草地・焚き火・テント（＝所属ギルド）・遠くのテントや歩く人。ページと一緒にスクロールする
  *   → 奥が止まり手前だけ動くので、奥行きが出る
  *
  * 2つの層の位置は、VillageFrame が設定する CSS 変数（--vs-hero-h / --vs-fg-h）でそろえる。
@@ -138,6 +138,60 @@ const FIREFLIES = Array.from({ length: 14 }, (_, i) => ({
   y: 110 + rand(i + 6000) * 130,
   delay: rand(i + 7000) * 6,
 }));
+
+// 遠くに張られた、ほかのキャンパーの小さなテント（中央の奥はギルドのテントがあるので空ける）
+const CAMPERS = Array.from({ length: 26 }, (_, i) => ({
+  x: 520 + rand(i + 8000) * 1360,
+  y: 64 + rand(i + 8100) * 30,
+  s: 0.75 + rand(i + 8200) * 0.5,
+  c: ["#e9e2d0", "#c98a5a", "#7d9a8a", "#d8c27e", "#9a6f5a"][i % 5],
+})).filter((t) => Math.abs(t.x - 1200) > 170);
+
+// 草地を歩く人。dist だけ横に進んで、また最初から歩く
+type Walker = {
+  x: number;
+  y: number;
+  dist: number;
+  dur: number;
+  delay: number;
+  scale: number;
+  shirt: string;
+  carry: "pack" | "wood" | "none";
+  dog?: boolean;
+};
+const WALKERS: Walker[] = [
+  {
+    x: 620,
+    y: 150,
+    dist: 1160,
+    dur: 80,
+    delay: -22,
+    scale: 1,
+    shirt: "#4f7f80",
+    carry: "pack",
+    dog: true,
+  },
+  {
+    x: 1800,
+    y: 120,
+    dist: -1180,
+    dur: 100,
+    delay: -64,
+    scale: 0.85,
+    shirt: "#C8743A",
+    carry: "wood",
+  },
+  {
+    x: 560,
+    y: 102,
+    dist: 1260,
+    dur: 130,
+    delay: -95,
+    scale: 0.72,
+    shirt: "#cdb27f",
+    carry: "none",
+  },
+];
 
 const SPARKS = [
   { dx: -10, delay: 0 },
@@ -327,6 +381,46 @@ export function VillageStage({ timeOfDay, tents }: { timeOfDay: TimeOfDay; tents
         <path d="M-100 300 L-100 78 Q600 34 1200 54 T2500 70 L2500 300 Z" fill={p.ground} />
         <ellipse cx="1200" cy="252" rx="380" ry="44" fill={p.clearing} />
 
+        {/* ほかのキャンパーのテント */}
+        {CAMPERS.map((t, i) => (
+          <g
+            key={i}
+            transform={`translate(${t.x.toFixed(0)} ${t.y.toFixed(0)}) scale(${t.s.toFixed(2)})`}
+          >
+            <ellipse cx="0" cy="0.5" rx="9" ry="1.2" fill="#000000" opacity="0.12" />
+            <path d="M-8 0 L0 -9 L8 0 Z" fill={t.c} opacity={p.dark ? 0.55 : 0.92} />
+            <path d="M0 -9 L8 0 L0 0 Z" fill="#000000" opacity="0.14" />
+            {p.dark && i % 3 === 0 && (
+              <path d="M-2 0 L0 -4.5 L2 0 Z" fill="#ffcf86" className="vs-lamp" />
+            )}
+          </g>
+        ))}
+
+        {/* 草地を歩く人 */}
+        {WALKERS.map((w, i) => (
+          <g key={i} transform={`translate(${w.x} ${w.y}) scale(${w.scale})`}>
+            <g
+              className="vs-walk"
+              style={
+                {
+                  "--vs-walk": `${w.dist / w.scale}px`,
+                  animationDuration: `${w.dur}s`,
+                  animationDelay: `${w.delay}s`,
+                } as CSSProperties
+              }
+            >
+              <g transform={w.dist < 0 ? "scale(-1 1)" : undefined}>
+                <Camper shirt={w.shirt} carry={w.carry} lantern={p.dark} />
+                {w.dog && (
+                  <g transform="translate(-16 0)">
+                    <Dog />
+                  </g>
+                )}
+              </g>
+            </g>
+          </g>
+        ))}
+
         {/* 焚き火の明かり */}
         <circle
           cx="1200"
@@ -447,6 +541,96 @@ export function VillageStage({ timeOfDay, tents }: { timeOfDay: TimeOfDay; tents
         <Tent href="/guilds/new" label="ギルドを作る" slot={TENT_SLOTS[0]} lit={p.dark} empty />
       )}
     </section>
+  );
+}
+
+/** 歩く人（右向き。足もとが原点） */
+function Camper({
+  shirt,
+  carry,
+  lantern,
+}: {
+  shirt: string;
+  carry: Walker["carry"];
+  lantern: boolean;
+}) {
+  return (
+    <g>
+      <ellipse cx="0" cy="0.5" rx="5" ry="1.2" fill="#000000" opacity="0.15" />
+      <line
+        x1="0"
+        y1="-8"
+        x2="0"
+        y2="0"
+        stroke="#3b3a36"
+        strokeWidth="2"
+        strokeLinecap="round"
+        className="vs-leg"
+      />
+      <line
+        x1="0"
+        y1="-8"
+        x2="0"
+        y2="0"
+        stroke="#4a4842"
+        strokeWidth="2"
+        strokeLinecap="round"
+        className="vs-leg"
+        style={{ animationDelay: "-0.35s" }}
+      />
+      <g className="vs-bob">
+        {carry === "pack" && (
+          <rect x="-5.8" y="-16" width="3.8" height="7.5" rx="1.2" fill="#8a5a44" />
+        )}
+        <rect x="-2.6" y="-16.5" width="5.2" height="9.5" rx="2.2" fill={shirt} />
+        <circle cx="0" cy="-19.6" r="2.7" fill="#e8c39e" />
+        <path d="M-2.9 -20.4 Q0 -24 2.9 -20.4 Z" fill="#3b3a36" />
+        {carry === "wood" && (
+          <g fill="#7d5434">
+            <rect x="0.5" y="-13.2" width="7" height="1.8" rx="0.9" />
+            <rect x="0.8" y="-11.4" width="6.6" height="1.8" rx="0.9" />
+          </g>
+        )}
+        {lantern && carry !== "wood" && (
+          <g>
+            <circle cx="4.2" cy="-8.5" r="7" fill="#ffd98a" opacity="0.18" />
+            <circle cx="4.2" cy="-8.5" r="1.6" fill="#ffd98a" className="vs-lamp" />
+          </g>
+        )}
+      </g>
+    </g>
+  );
+}
+
+/** 一緒に歩く犬 */
+function Dog() {
+  return (
+    <g>
+      <line
+        x1="-2.4"
+        y1="-2.6"
+        x2="-2.4"
+        y2="0"
+        stroke="#6b4f36"
+        strokeWidth="1.2"
+        className="vs-leg"
+      />
+      <line
+        x1="2"
+        y1="-2.6"
+        x2="2"
+        y2="0"
+        stroke="#6b4f36"
+        strokeWidth="1.2"
+        className="vs-leg"
+        style={{ animationDelay: "-0.35s" }}
+      />
+      <g className="vs-bob">
+        <ellipse cx="0" cy="-3.6" rx="3.8" ry="1.9" fill="#8a6a4a" />
+        <circle cx="3.8" cy="-5.4" r="1.6" fill="#8a6a4a" />
+        <path d="M-3.6 -4.2 L-5.4 -6.4" stroke="#8a6a4a" strokeWidth="1" strokeLinecap="round" />
+      </g>
+    </g>
   );
 }
 

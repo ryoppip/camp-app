@@ -159,6 +159,17 @@
   .vs-lamp {
     animation: vs-lamp 4s ease-in-out infinite;
   }
+  .vs-walk {
+    animation: vs-walk 90s linear infinite;
+  }
+  .vs-leg {
+    transform-box: fill-box;
+    transform-origin: 50% 0%;
+    animation: vs-leg 0.7s ease-in-out infinite alternate;
+  }
+  .vs-bob {
+    animation: vs-bob 0.35s ease-in-out infinite alternate;
+  }
 }
 
 @keyframes vs-flicker {
@@ -208,10 +219,25 @@
   50% { opacity: 0.82; }
 }
 
+@keyframes vs-walk {
+  0% { transform: translateX(0); opacity: 0; }
+  4%, 96% { opacity: 1; }
+  100% { transform: translateX(var(--vs-walk, 0px)); opacity: 0; }
+}
+@keyframes vs-leg {
+  from { transform: rotate(24deg); }
+  to { transform: rotate(-24deg); }
+}
+@keyframes vs-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-0.7px); }
+}
+
 /* 視差効果を減らす設定では、景色を止めて表示する */
 @media (prefers-reduced-motion: reduce) {
   .vs-flame, .vs-glow, .vs-spark, .vs-smoke, .vs-twinkle,
-  .vs-drift, .vs-cloud, .vs-firefly, .vs-flag, .vs-lamp {
+  .vs-drift, .vs-cloud, .vs-firefly, .vs-flag, .vs-lamp,
+  .vs-walk, .vs-leg, .vs-bob {
     animation: none;
   }
   .vs-firefly { opacity: 0.8; }
