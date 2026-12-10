@@ -11,11 +11,11 @@
 ## 1. 開始時のプロジェクト構成（2026-12-08 時点）
 
 | 項目 | 状態 |
-|---|---|
+| リポジトリ | Next.js 16 のアプリ（Phase 2 まで実装済み） |
 | リポジトリ | `CLAUDE.md` のみ（アプリのコードはまだない） |
 | Git | `main` ブランチ、`origin` = github.com/ryoppip/camp-app |
 | Node.js / npm | v24.14.0 / 11.9.0 |
-| Docker | 未インストール → Supabase はローカルで動かさず、**クラウドの Supabase プロジェクトを開発用に使う** |
+| Supabase / Vercel | 作成済み。本番は https://camp-app-kappa.vercel.app （Vercel の環境変数に `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を設定） |
 | Supabase / Vercel | 未作成（Phase 1 の最初に作成が必要） |
 
 ---
