@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { captchaTokenFrom } from "@/lib/captcha";
 import { createClient } from "@/lib/supabase/server";
 import {
   fieldErrorsOf,
@@ -36,6 +37,8 @@ function authErrorMessage(code: string | undefined): string {
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
       return "短時間に操作が集中しています。しばらく待ってからもう一度お試しください";
+    case "captcha_failed":
+      return "ロボットではないことの確認ができませんでした。もう一度お試しください";
     case "signup_disabled":
       return "現在、新規登録を受け付けていません";
     default:
@@ -54,7 +57,10 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { error } = await supabase.auth.signInWithPassword({
+    ...parsed.data,
+    options: { captchaToken: captchaTokenFrom(formData) },
+  });
   if (error) {
     return { error: authErrorMessage(error.code), values };
   }
@@ -82,6 +88,7 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
     password: parsed.data.password,
     options: {
       data: { display_name: parsed.data.displayName },
+      captchaToken: captchaTokenFrom(formData),
       emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser, getOptionalUser } from "@/lib/auth";
+import { captchaTokenFrom } from "@/lib/captcha";
 import { recruitLabel } from "@/lib/quest";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -81,11 +82,17 @@ export async function joinQuestAsGuest(
   // すでにログインしている（別のタブで参加した等）なら、そのまま参加する
   if (!(await getOptionalUser())) {
     const { error } = await supabase.auth.signInAnonymously({
-      options: { data: { display_name: parsed.data.displayName } },
+      options: {
+        data: { display_name: parsed.data.displayName },
+        captchaToken: captchaTokenFrom(formData),
+      },
     });
     if (error) {
       return {
-        error: "参加できませんでした。時間をおいてもう一度お試しください。",
+        error:
+          error.code === "captcha_failed"
+            ? "ロボットではないことの確認ができませんでした。もう一度お試しください。"
+            : "参加できませんでした。時間をおいてもう一度お試しください。",
         values,
       };
     }

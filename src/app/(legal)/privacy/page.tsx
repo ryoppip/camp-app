@@ -46,6 +46,7 @@ export default function PrivacyPage() {
         <li>Supabase（ログインとデータベース）</li>
         <li>Vercel（アプリの公開）</li>
         <li>Google（Google でログインする場合の認証）</li>
+        <li>Cloudflare Turnstile（ログイン・登録・参加のときに、ロボットではないことを確認するため）</li>
       </ul>
 
       <h2>6. 情報の削除</h2>

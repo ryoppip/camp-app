@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Captcha } from "@/components/auth/captcha";
 import { GoogleLogin } from "@/components/auth/google-login";
 import { FormAlert, SubmitButton, TextField } from "@/components/form/form-parts";
 import type { FormState } from "@/lib/validators";
@@ -64,6 +65,7 @@ export function SignupForm() {
           required
         />
 
+        <Captcha resetKey={state} />
         <SubmitButton pending={pending} className="mt-2">
           登録する
         </SubmitButton>

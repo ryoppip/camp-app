@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Captcha } from "@/components/auth/captcha";
 import { FormAlert, SubmitButton, TextField } from "@/components/form/form-parts";
 import type { FormState } from "@/lib/validators";
 import { joinQuestAsGuest, joinQuestAsMember } from "../../actions";
@@ -36,6 +37,7 @@ export function GuestJoinForm({
         errors={state.fieldErrors?.displayName}
         required
       />
+      <Captcha resetKey={state} />
       <SubmitButton pending={pending}>{submitLabel}</SubmitButton>
     </form>
   );
