@@ -7,6 +7,7 @@ import { FormSkeleton } from "@/components/form/form-skeleton";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { logout } from "../../(auth)/actions";
+import { DeleteAccount } from "./delete-account";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "マイページ" };
@@ -25,6 +26,9 @@ export default function MePage() {
           ログアウト
         </Button>
       </form>
+      <div className="mt-2">
+        <DeleteAccount />
+      </div>
     </div>
   );
 }
@@ -42,9 +46,7 @@ async function MeContent() {
         />
         <div className="min-w-0">
           <p className="truncate font-medium text-ink">{user.displayName}</p>
-          {user.email && (
-            <p className="truncate text-sm text-muted-foreground">{user.email}</p>
-          )}
+          {user.email && <p className="truncate text-sm text-muted-foreground">{user.email}</p>}
         </div>
       </div>
       <ProfileForm displayName={user.displayName} />

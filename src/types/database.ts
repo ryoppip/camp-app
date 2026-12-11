@@ -352,6 +352,7 @@ export type Database = {
         Args: { p_quest_id: string; p_candidate_id: string };
         Returns: undefined;
       };
+      delete_my_account: { Args: never; Returns: undefined };
       is_guild_member: { Args: { p_guild_id: string }; Returns: boolean };
       is_guild_owner: { Args: { p_guild_id: string }; Returns: boolean };
       is_quest_leader: { Args: { p_quest_id: string }; Returns: boolean };

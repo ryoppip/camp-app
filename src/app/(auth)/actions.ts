@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import {
   fieldErrorsOf,
@@ -115,6 +116,18 @@ export async function loginWithGoogle(formData: FormData) {
 
 export async function logout() {
   const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/");
+}
+
+/** アカウントを削除する。ギルドのオーナーやクエストの依頼主は、ほかのメンバーに引き継がれる */
+export async function deleteAccount(): Promise<{ error: string } | void> {
+  await getCurrentUser();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) {
+    return { error: "アカウントを削除できませんでした。時間をおいてもう一度お試しください。" };
+  }
   await supabase.auth.signOut();
   redirect("/");
 }
