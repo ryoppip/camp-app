@@ -13,6 +13,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getGuild } from "@/lib/data/guilds";
 import { listGuildQuests } from "@/lib/data/quests";
 import { DeleteGuildPanel } from "./delete-guild-panel";
+import { GuestNotice } from "@/components/quest/guest-notice";
 import { InvitePanel } from "./invite-panel";
 
 export const metadata: Metadata = { title: "ギルド" };
@@ -89,12 +90,18 @@ async function GuildContent({ params, searchParams }: Props) {
               </div>
             )}
           </div>
-          <Button asChild size="lg" className="mt-3 h-12 w-full md:w-auto md:px-8">
-            <Link href={`/guilds/${guild.id}/quests/new`}>
-              <Plus aria-hidden />
-              クエストを貼り出す
-            </Link>
-          </Button>
+          {user.isGuest ? (
+            <div className="mt-3">
+              <GuestNotice>ゲストはクエストを貼り出せません。</GuestNotice>
+            </div>
+          ) : (
+            <Button asChild size="lg" className="mt-3 h-12 w-full md:w-auto md:px-8">
+              <Link href={`/guilds/${guild.id}/quests/new`}>
+                <Plus aria-hidden />
+                クエストを貼り出す
+              </Link>
+            </Button>
+          )}
 
           {cleared.length > 0 && (
             <div className="mt-6">
@@ -142,20 +149,22 @@ async function GuildContent({ params, searchParams }: Props) {
             </ul>
           </section>
 
-          <section aria-labelledby="invite-heading" className="mt-10">
-            <SectionTitle id="invite-heading">仲間を招待する</SectionTitle>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              招待リンクを LINE で送るか、招待キーを伝えてください。
-            </p>
-            <div className="mt-3">
-              <InvitePanel
-                guildId={guild.id}
-                guildName={guild.name}
-                initialCode={guild.inviteCode}
-                canRegenerate={isOwner}
-              />
-            </div>
-          </section>
+          {!user.isGuest && (
+            <section aria-labelledby="invite-heading" className="mt-10">
+              <SectionTitle id="invite-heading">仲間を招待する</SectionTitle>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                招待リンクを LINE で送るか、招待キーを伝えてください。
+              </p>
+              <div className="mt-3">
+                <InvitePanel
+                  guildId={guild.id}
+                  guildName={guild.name}
+                  initialCode={guild.inviteCode}
+                  canRegenerate={isOwner}
+                />
+              </div>
+            </section>
+          )}
 
           {isOwner && (
             <section aria-labelledby="danger-heading" className="mt-10">

@@ -357,9 +357,29 @@ export type Database = {
       is_guild_owner: { Args: { p_guild_id: string }; Returns: boolean };
       is_quest_leader: { Args: { p_quest_id: string }; Returns: boolean };
       is_quest_member: { Args: { p_quest_id: string }; Returns: boolean };
+      is_guest: { Args: never; Returns: boolean };
       join_guild_by_code: { Args: { p_code: string }; Returns: string };
+      join_quest_by_invite: { Args: { p_quest_id: string; p_code: string }; Returns: string };
       leave_quest: { Args: { p_quest_id: string }; Returns: undefined };
       normalize_invite_code: { Args: { p_code: string }; Returns: string };
+      preview_quest_invite: {
+        Args: { p_quest_id: string; p_code: string };
+        Returns: {
+          quest_id: string;
+          title: string;
+          description: string | null;
+          guild_name: string;
+          leader_name: string | null;
+          schedule_mode: Database["public"]["Enums"]["schedule_mode"];
+          status: Database["public"]["Enums"]["quest_status"];
+          recruiting: boolean;
+          capacity: number | null;
+          member_count: number;
+          start_date: string | null;
+          end_date: string | null;
+          is_quest_member: boolean;
+        }[];
+      };
       preview_guild_by_code: {
         Args: { p_code: string };
         Returns: {

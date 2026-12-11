@@ -1,0 +1,142 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getOptionalUser } from "@/lib/auth";
+import { recruitLabel } from "@/lib/quest";
+import { formatNights, formatRange } from "@/lib/schedule";
+import { createClient } from "@/lib/supabase/server";
+import { inviteCodeSchema, uuidSchema } from "@/lib/validators";
+import { GuestJoinForm, MemberJoinForm } from "./join-forms";
+
+export const metadata: Metadata = { title: "クエストへの招待" };
+
+type Props = PageProps<"/q/[questId]/[code]">;
+
+export default function QuestInvitePage({ params }: Props) {
+  return (
+    <Suspense fallback={<InviteSkeleton />}>
+      <InviteContent params={params} />
+    </Suspense>
+  );
+}
+
+function InviteSkeleton() {
+  return (
+    <div className="flex flex-col gap-4">
+      <Skeleton className="h-8 w-2/3" />
+      <Skeleton className="h-48 w-full rounded-lg" />
+      <Skeleton className="h-12 w-full" />
+    </div>
+  );
+}
+
+async function InviteContent({ params }: Pick<Props, "params">) {
+  const { questId, code } = await params;
+  const id = uuidSchema.safeParse(questId);
+  const key = inviteCodeSchema.safeParse(code);
+
+  const supabase = await createClient();
+  const [user, preview] = await Promise.all([
+    getOptionalUser(),
+    id.success && key.success
+      ? supabase.rpc("preview_quest_invite", { p_quest_id: id.data, p_code: key.data })
+      : null,
+  ]);
+  const quest = preview?.data?.[0];
+  const inviteKey = key.success ? key.data : "";
+
+  if (!quest) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="font-heading text-2xl font-bold text-ink">リンクが使えません</h1>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          リンクが正しくないか、ギルドの招待キーが変更されています。送ってくれた人に、もう一度リンクをもらってください。
+        </p>
+        <Link href="/" className="text-sm text-forest underline underline-offset-4">
+          トップへ
+        </Link>
+      </div>
+    );
+  }
+
+  // すでに参加している人は、そのままクエストへ
+  if (quest.is_quest_member) {
+    redirect(
+      quest.schedule_mode === "poll" && quest.status === "planning"
+        ? `/quests/${quest.quest_id}/schedule`
+        : `/quests/${quest.quest_id}`,
+    );
+  }
+
+  const { open, label } = recruitLabel({ ...quest, memberCount: quest.member_count });
+  const polling = quest.schedule_mode === "poll" && quest.status === "planning";
+  const when = quest.start_date
+    ? `${formatRange(quest.start_date, quest.end_date)}（${formatNights(quest.start_date, quest.end_date)}）`
+    : "参加する人で日程を調整中";
+  const submitLabel = polling ? "参加して日程に答える" : "このキャンプに参加する";
+  const loginHref = `/login?next=${encodeURIComponent(`/q/${quest.quest_id}/${inviteKey}`)}`;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <p className="text-xs tracking-widest text-muted-foreground">{quest.guild_name}</p>
+        <h1 className="mt-1 font-heading text-2xl leading-snug font-bold text-ink">
+          {quest.title}
+        </h1>
+      </div>
+
+      <article className="rounded-lg border border-[#e2d6bf] bg-[#fffaf0] px-5 py-4">
+        <dl className="grid grid-cols-[4.5rem_1fr] gap-x-3 gap-y-2.5 text-sm">
+          <dt className="text-xs leading-5 text-muted-foreground">依頼主</dt>
+          <dd className="text-ink">{quest.leader_name ?? "—"}</dd>
+          <dt className="text-xs leading-5 text-muted-foreground">時期</dt>
+          <dd className="text-ink">{when}</dd>
+          <dt className="text-xs leading-5 text-muted-foreground">参加</dt>
+          <dd className="text-ink">
+            {quest.member_count}人{quest.capacity ? `（定員 ${quest.capacity}人）` : ""}
+          </dd>
+        </dl>
+        {quest.description && (
+          <p className="mt-4 border-t border-dashed border-[#d9cba9] pt-4 text-sm leading-relaxed whitespace-pre-wrap text-ink">
+            {quest.description}
+          </p>
+        )}
+      </article>
+
+      {!open ? (
+        <div className="flex flex-col gap-3 rounded-xl bg-muted/60 px-4 py-4 text-center">
+          <p className="text-sm text-ink">
+            {label === "満員"
+              ? "定員に達したため、募集は終わりました。"
+              : "このクエストの募集は終わりました。"}
+          </p>
+          {user && (
+            <Link href="/home" className="text-sm text-forest underline underline-offset-4">
+              村へ
+            </Link>
+          )}
+        </div>
+      ) : user ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
+            {user.displayName} さんとして参加します。ギルド「{quest.guild_name}
+            」にも入ります。
+          </p>
+          <MemberJoinForm questId={quest.quest_id} code={inviteKey} submitLabel={submitLabel} />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-5">
+          <GuestJoinForm questId={quest.quest_id} code={inviteKey} submitLabel={submitLabel} />
+          <p className="text-center text-sm text-muted-foreground">
+            CAMP GUILD のアカウントがある人は{" "}
+            <Link href={loginHref} className="font-medium text-forest underline underline-offset-4">
+              ログイン
+            </Link>
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
@@ -7,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   fieldErrorsOf,
   formValues,
+  guestUpgradeSchema,
   loginSchema,
   signupSchema,
   type FormState,
@@ -130,4 +132,63 @@ export async function deleteAccount(): Promise<{ error: string } | void> {
   }
   await supabase.auth.signOut();
   redirect("/");
+}
+
+// ---------------------------------------------------------------------
+// ゲストのアカウント登録（それまでの回答やギルドはそのまま引き継ぐ）
+// ---------------------------------------------------------------------
+
+/** ゲストに Google アカウントをつなぐ。Google の画面へ移り、/auth/callback からマイページに戻る */
+export async function linkGoogle() {
+  const user = await getCurrentUser();
+  if (!user.isGuest) redirect("/me");
+  const origin = (await headers()).get("origin") ?? "";
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.linkIdentity({
+    provider: "google",
+    options: { redirectTo: `${origin}/auth/callback?next=${encodeURIComponent("/me?linked=1")}` },
+  });
+  if (error || !data.url) {
+    redirect("/me?error=google");
+  }
+  redirect(data.url);
+}
+
+/** ゲストにメールアドレスとパスワードを登録する */
+export async function upgradeWithEmail(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user.isGuest) redirect("/me");
+  const values = formValues(formData, ["email", "password"]);
+  const parsed = guestUpgradeSchema.safeParse(values);
+  if (!parsed.success) {
+    return { fieldErrors: fieldErrorsOf(parsed.error), values: { email: values.email } };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.updateUser({
+    email: parsed.data.email,
+    password: parsed.data.password,
+  });
+  if (error) {
+    const used = error.code === "email_exists" || /already/i.test(error.message);
+    return {
+      error: used
+        ? "このメールアドレスはすでに登録されています。別のメールアドレスを使ってください。"
+        : "登録できませんでした。時間をおいてもう一度お試しください。",
+      values: { email: values.email },
+    };
+  }
+
+  // メールの確認が必要な設定のときは、確認メールのリンクを開くと登録が終わる
+  if (data.user?.email !== parsed.data.email) {
+    return {
+      message: `${parsed.data.email} に確認メールを送りました。メール内のリンクを開くと登録が完了します。`,
+    };
+  }
+
+  // ゲストの印（is_anonymous）が消えた新しいトークンに取り替える
+  await supabase.auth.refreshSession();
+  revalidatePath("/", "layout");
+  redirect("/me?linked=1");
 }

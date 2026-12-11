@@ -129,6 +129,8 @@ export type QuestDetail = QuestSummary & {
   /** 受注している場合の自分 */
   me: QuestMember | null;
   isLeader: boolean;
+  /** LINE で送る招待リンク（/q/<クエストID>/<ギルドの招待キー>） */
+  invitePath: string;
 };
 
 /**
@@ -142,13 +144,16 @@ export const getQuest = cache(
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("quests")
-      .select(`${SUMMARY_COLUMNS}, description, schedule_step, selected_period_id`)
+      .select(
+        `${SUMMARY_COLUMNS.replace("guilds ( name )", "guilds ( name, invite_code )")}, description, schedule_step, selected_period_id`,
+      )
       .eq("id", questId)
       .maybeSingle();
     if (error) throw error;
     if (!data) return null;
 
-    const row = data as SummaryRow & {
+    const row = data as unknown as SummaryRow & {
+      guilds: { name: string; invite_code: string } | null;
       description: string | null;
       schedule_step: number;
       selected_period_id: string | null;
@@ -164,6 +169,7 @@ export const getQuest = cache(
       selectedPeriodId: row.selected_period_id,
       me,
       isLeader: me?.role === "leader",
+      invitePath: `/q/${row.id}/${row.guilds?.invite_code ?? ""}`,
     };
   },
 );

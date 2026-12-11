@@ -8,6 +8,8 @@ export type CurrentUser = {
   email: string | null;
   displayName: string;
   avatarUrl: string | null;
+  /** クエストの招待リンクから名前だけで参加したゲスト（Supabase の匿名ログイン） */
+  isGuest: boolean;
 };
 
 /**
@@ -16,12 +18,17 @@ export type CurrentUser = {
  * Server Action では必ずこれ（または requireUserId）で本人確認してから DB を触る。
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
+  const user = await getOptionalUser();
+  if (!user) redirect("/login");
+  return user;
+});
+
+/** ログイン中のユーザー。未ログインなら null（ログインしなくても開けるページ用） */
+export const getOptionalUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   const claims = data?.claims;
-  if (error || !claims?.sub) {
-    redirect("/login");
-  }
+  if (error || !claims?.sub) return null;
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -31,8 +38,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
 
   return {
     id: claims.sub,
-    email: typeof claims.email === "string" ? claims.email : null,
+    email: typeof claims.email === "string" && claims.email ? claims.email : null,
     displayName: profile?.display_name ?? "メンバー",
     avatarUrl: profile?.avatar_url ?? null,
+    isGuest: claims.is_anonymous === true,
   };
 });

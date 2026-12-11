@@ -17,7 +17,7 @@ export function ShareNudge({
 }: {
   kind: "recruit" | "answer";
   questTitle: string;
-  /** 開いてほしいページのパス（例: /quests/xxx/schedule） */
+  /** 開いてほしいページのパス（クエストの招待リンク: /q/<クエストID>/<招待キー>） */
   path: string;
   /** answer のとき、まだ回答していない人 */
   names?: string[];
@@ -25,7 +25,7 @@ export function ShareNudge({
   const message = () => {
     const url = `${window.location.origin}${path}`;
     if (kind === "recruit") {
-      return `ギルドの掲示板にクエスト「${questTitle}」を貼り出しました！\n行ける人は受注してください。\n${url}`;
+      return `キャンプのクエスト「${questTitle}」を貼り出しました！\n行ける人はリンクから参加してください（登録なしで、名前だけで参加できます）。\n${url}`;
     }
     const who = names.length > 0 ? `\n（まだの人：${names.join("、")}）` : "";
     return `クエスト「${questTitle}」の日程調整の回答をお願いします！${who}\n${url}`;

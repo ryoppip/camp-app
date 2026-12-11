@@ -8,6 +8,7 @@ import { FormAlert } from "@/components/form/form-parts";
 import { ActionButton } from "@/components/quest/action-button";
 import { QuestHeader, RecruitStamp } from "@/components/quest/quest-header";
 import { QuestSkeleton } from "@/components/quest/quest-skeleton";
+import { GuestNotice } from "@/components/quest/guest-notice";
 import { ShareNudge } from "@/components/quest/share-nudge";
 import { TallyBar } from "@/components/quest/tally-bar";
 import { cn } from "@/lib/utils";
@@ -50,7 +51,13 @@ async function QuestContent({ params, searchParams }: Props) {
           <FormAlert tone="success">
             掲示板にクエストを貼り出しました。ギルドの仲間に知らせましょう。
           </FormAlert>
-          <ShareNudge kind="recruit" questTitle={quest.title} path={`/quests/${quest.id}`} />
+          <ShareNudge kind="recruit" questTitle={quest.title} path={quest.invitePath} />
+        </div>
+      )}
+
+      {query.joined && (
+        <div className="mb-6 max-w-2xl">
+          <FormAlert tone="success">クエストに参加しました。</FormAlert>
         </div>
       )}
 
@@ -60,7 +67,7 @@ async function QuestContent({ params, searchParams }: Props) {
           <QuestSheet quest={quest} />
 
           <div className="mt-5">
-            <AcceptArea quest={quest} />
+            <AcceptArea quest={quest} isGuest={user.isGuest} />
           </div>
 
           {quest.status !== "cleared" && (
@@ -95,6 +102,17 @@ async function QuestContent({ params, searchParams }: Props) {
           >
             <MemberList quest={quest} view={view} />
           </Section>
+
+          {quest.me &&
+            !user.isGuest &&
+            recruitLabel({ ...quest, memberCount: quest.members.length }).open && (
+              <Section title="LINE で仲間を募集する">
+                <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+                  リンクを開いた人は、登録しなくても名前を入れるだけで参加できます。参加するとギルドにも入ります。
+                </p>
+                <ShareNudge kind="recruit" questTitle={quest.title} path={quest.invitePath} />
+              </Section>
+            )}
 
           {quest.isLeader && <LeaderMenu quest={quest} />}
         </aside>
@@ -175,7 +193,7 @@ function QuestSheet({ quest }: { quest: QuestDetail }) {
 }
 
 /** 受注ボタンまわり */
-function AcceptArea({ quest }: { quest: QuestDetail }) {
+function AcceptArea({ quest, isGuest }: { quest: QuestDetail; isGuest: boolean }) {
   if (quest.status === "cleared") {
     return (
       <p className="rounded-xl bg-sand/60 px-4 py-3 text-center text-sm text-[#5b4a2c]">
@@ -191,7 +209,7 @@ function AcceptArea({ quest }: { quest: QuestDetail }) {
           <Swords className="size-4" aria-hidden />
           {quest.isLeader ? "あなたが依頼主です" : "受注しています"}
         </p>
-        {!quest.isLeader && (
+        {!quest.isLeader && !isGuest && (
           <ActionButton
             action={leaveQuest.bind(null, quest.id)}
             confirmMessage="このクエストの受注を取り消します。日程の回答も集計から外れます。よろしいですか？"
@@ -216,6 +234,14 @@ function AcceptArea({ quest }: { quest: QuestDetail }) {
       <p className="rounded-xl border border-border bg-muted/60 px-4 py-3 text-center text-sm text-muted-foreground">
         {label === "満員" ? "定員に達しているため受注できません。" : "受付は締め切られています。"}
       </p>
+    );
+  }
+
+  if (isGuest) {
+    return (
+      <GuestNotice>
+        ゲストは、LINE で届いたリンクから参加したクエストにだけ参加できます。
+      </GuestNotice>
     );
   }
 

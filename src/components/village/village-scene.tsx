@@ -350,7 +350,16 @@ const TENT_SLOTS = [
 const TENT_COLORS = ["#2F4A3A", "#C8743A", "#cdb27f", "#4f7f80", "#8a5a44", "#6d7f4a"];
 
 /** 手前の景色（草地・焚き火・テント）。ページと一緒にスクロールする */
-export function VillageStage({ timeOfDay, tents }: { timeOfDay: TimeOfDay; tents: VillageTent[] }) {
+export function VillageStage({
+  timeOfDay,
+  tents,
+  canCreate = true,
+}: {
+  timeOfDay: TimeOfDay;
+  tents: VillageTent[];
+  /** ゲストはギルドを作れないので、空のテント（ギルドを作る）を出さない */
+  canCreate?: boolean;
+}) {
   const p = PALETTES[timeOfDay];
 
   return (
@@ -538,7 +547,9 @@ export function VillageStage({ timeOfDay, tents }: { timeOfDay: TimeOfDay; tents
             />
           ))
       ) : (
-        <Tent href="/guilds/new" label="ギルドを作る" slot={TENT_SLOTS[0]} lit={p.dark} empty />
+        canCreate && (
+          <Tent href="/guilds/new" label="ギルドを作る" slot={TENT_SLOTS[0]} lit={p.dark} empty />
+        )
       )}
     </section>
   );

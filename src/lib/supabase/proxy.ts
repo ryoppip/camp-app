@@ -4,14 +4,20 @@ import { isSupabaseConfigured, getSupabaseEnv } from "./env";
 
 /** ログインしなくても開けるページ */
 const PUBLIC_PATHS = ["/", "/login", "/signup", "/privacy", "/terms"];
-const PUBLIC_PREFIXES = ["/auth/"];
+const PUBLIC_PREFIXES = ["/auth/", "/q/"];
+/** ゲスト（招待リンクから名前だけで参加した人）が使えないページ。マイページの登録案内へ移動させる */
+const MEMBER_ONLY_PATTERNS = [
+  /^\/guilds\/new$/,
+  /^\/guilds\/join$/,
+  /^\/join\//,
+  /^\/guilds\/[^/]+\/quests\/new$/,
+];
 /** ログイン済みなら /home へ移動させるページ */
 const GUEST_ONLY_PATHS = ["/", "/login", "/signup"];
 
 function isPublic(pathname: string) {
   return (
-    PUBLIC_PATHS.includes(pathname) ||
-    PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+    PUBLIC_PATHS.includes(pathname) || PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   );
 }
 
@@ -49,6 +55,7 @@ export async function updateSession(request: NextRequest) {
   // createServerClient とこの呼び出しの間に処理を挟まないこと（セッションが切れる原因になる）
   const { data } = await supabase.auth.getClaims();
   const isLoggedIn = Boolean(data?.claims?.sub);
+  const isGuest = data?.claims?.is_anonymous === true;
 
   const { pathname, search } = request.nextUrl;
 
@@ -64,6 +71,13 @@ export async function updateSession(request: NextRequest) {
     homeUrl.pathname = "/home";
     homeUrl.search = "";
     return redirectWithCookies(homeUrl, response);
+  }
+
+  if (isGuest && MEMBER_ONLY_PATTERNS.some((pattern) => pattern.test(pathname))) {
+    const meUrl = request.nextUrl.clone();
+    meUrl.pathname = "/me";
+    meUrl.search = "?guest=1";
+    return redirectWithCookies(meUrl, response);
   }
 
   return response;

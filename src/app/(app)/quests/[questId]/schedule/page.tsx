@@ -7,6 +7,8 @@ import { ActionButton } from "@/components/quest/action-button";
 import { AnswerList } from "@/components/quest/answer-list";
 import { AddDateForm, AddPeriodForm } from "@/components/quest/candidate-forms";
 import { ResultsView } from "@/components/quest/results-view";
+import { FormAlert } from "@/components/form/form-parts";
+import { GuestNotice } from "@/components/quest/guest-notice";
 import { ShareNudge } from "@/components/quest/share-nudge";
 import { TallyBar } from "@/components/quest/tally-bar";
 import { QuestHeader } from "@/components/quest/quest-header";
@@ -37,19 +39,20 @@ export const metadata: Metadata = { title: "日程調整" };
 
 type Props = PageProps<"/quests/[questId]/schedule">;
 
-export default function SchedulePage({ params }: Props) {
+export default function SchedulePage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto w-full max-w-3xl">
       <Suspense fallback={<QuestSkeleton />}>
-        <ScheduleContent params={params} />
+        <ScheduleContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function ScheduleContent({ params }: Pick<Props, "params">) {
+async function ScheduleContent({ params, searchParams }: Props) {
   const user = await getCurrentUser();
   const { questId } = await params;
+  const query = await searchParams;
   const quest = await getQuest(questId, user.id);
   if (!quest) notFound();
 
@@ -60,12 +63,20 @@ async function ScheduleContent({ params }: Pick<Props, "params">) {
   return (
     <>
       <QuestHeader quest={quest} subtitle="日程調整" />
+      {query.joined && (
+        <div className="mb-6">
+          <FormAlert tone="success">
+            参加しました。行けそうなものに ◎ / △ / ×
+            で答えてください。タップするとすぐ保存されます。
+          </FormAlert>
+        </div>
+      )}
       {quest.scheduleMode === "poll" && (
         <StepIndicator step={view.step} decided={Boolean(decided)} />
       )}
 
       {quest.scheduleMode === "fixed" || (decided && quest.startDate) ? (
-        <DecidedCard quest={quest} />
+        <DecidedCard quest={quest} isGuest={user.isGuest} />
       ) : (
         <>
           <Section
@@ -80,7 +91,7 @@ async function ScheduleContent({ params }: Pick<Props, "params">) {
                 : "行ける人が多かった期間の中で、具体的な日付を決めます。もう一度、候補ごとに回答してください。"
             }
           >
-            <MyAnswers quest={quest} view={view} />
+            <MyAnswers quest={quest} view={view} isGuest={user.isGuest} />
           </Section>
 
           <Section title="みんなの回答">
@@ -94,7 +105,7 @@ async function ScheduleContent({ params }: Pick<Props, "params">) {
             )}
           </Section>
 
-          {view.unansweredMembers.length > 0 && view.candidates.length > 0 && (
+          {!user.isGuest && view.unansweredMembers.length > 0 && view.candidates.length > 0 && (
             <Section title={`まだ回答していない人　${view.unansweredMembers.length}人`}>
               <p className="mb-3 text-sm text-ink">
                 {view.unansweredMembers.map((m) => m.displayName).join("、")}
@@ -102,7 +113,7 @@ async function ScheduleContent({ params }: Pick<Props, "params">) {
               <ShareNudge
                 kind="answer"
                 questTitle={quest.title}
-                path={`/quests/${quest.id}/schedule`}
+                path={quest.invitePath}
                 names={view.unansweredMembers.map((m) => m.displayName)}
               />
             </Section>
@@ -174,9 +185,23 @@ function candidateSub(c: DateCandidate) {
   return c.step === 1 && c.startDate ? formatRange(c.startDate, c.endDate) : undefined;
 }
 
-function MyAnswers({ quest, view }: { quest: QuestDetail; view: ScheduleView }) {
+function MyAnswers({
+  quest,
+  view,
+  isGuest,
+}: {
+  quest: QuestDetail;
+  view: ScheduleView;
+  isGuest: boolean;
+}) {
   if (!quest.me) {
-    return <AcceptPrompt quest={quest} />;
+    return isGuest ? (
+      <GuestNotice>
+        ゲストは、LINE で届いたリンクから参加したクエストにだけ回答できます。
+      </GuestNotice>
+    ) : (
+      <AcceptPrompt quest={quest} />
+    );
   }
   if (view.candidates.length === 0) {
     return (
@@ -426,7 +451,7 @@ function LeaderTools({ quest, view }: { quest: QuestDetail; view: ScheduleView }
   );
 }
 
-function DecidedCard({ quest }: { quest: QuestDetail }) {
+function DecidedCard({ quest, isGuest }: { quest: QuestDetail; isGuest: boolean }) {
   if (!quest.startDate) return null;
   const fixed = quest.scheduleMode === "fixed";
   return (
@@ -442,7 +467,7 @@ function DecidedCard({ quest }: { quest: QuestDetail }) {
           {formatNights(quest.startDate, quest.endDate)}・参加 {quest.members.length}人
         </p>
       </div>
-      {!quest.me && quest.status !== "cleared" && <AcceptPrompt quest={quest} />}
+      {!quest.me && quest.status !== "cleared" && !isGuest && <AcceptPrompt quest={quest} />}
       {quest.isLeader && !fixed && quest.status !== "cleared" && (
         <ActionButton
           action={reopenSchedule.bind(null, quest.id)}

@@ -149,3 +149,14 @@ export const dateCandidateSchema = z
   });
 
 export const dateAnswerSchema = z.enum(["yes", "maybe", "no"]);
+
+/** クエストの招待リンクから、名前だけで参加する（ゲスト） */
+export const guestJoinSchema = z.object({
+  displayName: displayNameSchema,
+});
+
+/** ゲストがアカウントを登録する（メールアドレスとパスワードを追加する） */
+export const guestUpgradeSchema = z.object({
+  email: z.email("メールアドレスの形式が正しくありません"),
+  password: signupSchema.shape.password,
+});

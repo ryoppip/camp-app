@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/auth";
 import { listMyGuilds, type GuildSummary } from "@/lib/data/guilds";
 import { listMyActiveQuests } from "@/lib/data/quests";
+import { GuestNotice } from "@/components/quest/guest-notice";
 import { QuestCard } from "@/components/quest/quest-card";
 import {
   PALETTES,
@@ -45,6 +46,7 @@ async function Village({ searchParams }: Pick<PageProps<"/home">, "searchParams"
       <VillageStage
         timeOfDay={timeOfDay}
         tents={guilds.map((g) => ({ id: g.id, name: g.name }))}
+        canCreate={!user.isGuest}
       />
 
       {/* 草地の上に置くパネル（relative で、固定の景色より手前に出す） */}
@@ -65,20 +67,26 @@ async function Village({ searchParams }: Pick<PageProps<"/home">, "searchParams"
               <div className="mt-3">
                 <GuildList guilds={guilds} />
               </div>
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                <Button asChild size="lg" className="h-12">
-                  <Link href="/guilds/new">
-                    <Plus aria-hidden />
-                    ギルドを作る
-                  </Link>
-                </Button>
-                <Button asChild size="lg" variant="outline" className="h-12 bg-card">
-                  <Link href="/guilds/join">
-                    <KeyRound aria-hidden />
-                    招待キーで参加
-                  </Link>
-                </Button>
-              </div>
+              {user.isGuest ? (
+                <div className="mt-6">
+                  <GuestNotice>ゲストとして参加しています。</GuestNotice>
+                </div>
+              ) : (
+                <div className="mt-6 grid grid-cols-2 gap-3">
+                  <Button asChild size="lg" className="h-12">
+                    <Link href="/guilds/new">
+                      <Plus aria-hidden />
+                      ギルドを作る
+                    </Link>
+                  </Button>
+                  <Button asChild size="lg" variant="outline" className="h-12 bg-card">
+                    <Link href="/guilds/join">
+                      <KeyRound aria-hidden />
+                      招待キーで参加
+                    </Link>
+                  </Button>
+                </div>
+              )}
             </section>
           </div>
         </div>

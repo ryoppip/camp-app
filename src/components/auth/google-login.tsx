@@ -22,7 +22,7 @@ export function GoogleLogin({ next }: { next: string }) {
   );
 }
 
-function GoogleButton() {
+export function GoogleButton({ label = "Google で続ける" }: { label?: string }) {
   const { pending } = useFormStatus();
   return (
     <Button
@@ -33,7 +33,7 @@ function GoogleButton() {
       className="h-12 w-full bg-card text-base"
     >
       {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <GoogleMark />}
-      Google で続ける
+      {label}
     </Button>
   );
 }

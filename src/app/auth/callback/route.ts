@@ -15,6 +15,12 @@ export async function GET(request: NextRequest) {
 
   // Google の画面でキャンセルされたときなど
   if (searchParams.get("error")) {
+    // ゲストが Google を追加しようとしたとき（マイページから）
+    if (next.startsWith("/me")) {
+      const reason =
+        searchParams.get("error_code") === "identity_already_exists" ? "google-used" : "google";
+      return NextResponse.redirect(new URL(`/me?error=${reason}`, origin));
+    }
     return NextResponse.redirect(new URL("/login?error=google", origin));
   }
 
