@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { captchaTokenFrom } from "@/lib/captcha";
+import { captchaErrorMessage, captchaTokenFrom } from "@/lib/captcha";
 import { createClient } from "@/lib/supabase/server";
 import {
   fieldErrorsOf,
@@ -62,7 +62,13 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
     options: { captchaToken: captchaTokenFrom(formData) },
   });
   if (error) {
-    return { error: authErrorMessage(error.code), values };
+    return {
+      error:
+        error.code === "captcha_failed"
+          ? captchaErrorMessage(error.message)
+          : authErrorMessage(error.code),
+      values,
+    };
   }
 
   redirect(safeNext(formData.get("next")));
@@ -93,7 +99,13 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
     },
   });
   if (error) {
-    return { error: authErrorMessage(error.code), values };
+    return {
+      error:
+        error.code === "captcha_failed"
+          ? captchaErrorMessage(error.message)
+          : authErrorMessage(error.code),
+      values,
+    };
   }
 
   // メール確認が不要な設定ならそのままログイン済みになる

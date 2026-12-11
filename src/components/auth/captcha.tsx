@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Cloudflare Turnstile（ロボットではないことの確認）。
@@ -9,6 +9,9 @@ import { useEffect, useRef, useState } from "react";
  */
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
+/** CAPTCHA を使う設定か（使うなら、確認が終わるまで送信ボタンを押せないようにする） */
+export const CAPTCHA_ENABLED = Boolean(SITE_KEY);
 const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
 type Turnstile = {
@@ -52,10 +55,27 @@ function loadTurnstile(): Promise<Turnstile> {
 }
 
 /** resetKey が変わるたびに確認をやり直す（トークンは1回しか使えないため、送信の結果を渡す） */
-export function Captcha({ resetKey }: { resetKey?: unknown }) {
+export function Captcha({
+  resetKey,
+  onTokenChange,
+}: {
+  resetKey?: unknown;
+  /** 確認が済んで送信できる状態になったか */
+  onTokenChange?: (ready: boolean) => void;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetRef = useRef<string | null>(null);
-  const [token, setToken] = useState("");
+  const [token, setTokenState] = useState("");
+  const [failed, setFailed] = useState(false);
+  const onChangeRef = useRef(onTokenChange);
+  useEffect(() => {
+    onChangeRef.current = onTokenChange;
+  });
+  const setToken = useCallback((value: string) => {
+    setTokenState(value);
+    if (value) setFailed(false);
+    onChangeRef.current?.(Boolean(value));
+  }, []);
 
   useEffect(() => {
     if (!SITE_KEY) return;
@@ -69,7 +89,10 @@ export function Captcha({ resetKey }: { resetKey?: unknown }) {
           size: "flexible",
           callback: setToken,
           "expired-callback": () => setToken(""),
-          "error-callback": () => setToken(""),
+          "error-callback": () => {
+            setToken("");
+            setFailed(true);
+          },
         });
       })
       .catch(() => {});
@@ -78,19 +101,24 @@ export function Captcha({ resetKey }: { resetKey?: unknown }) {
       if (widgetRef.current && window.turnstile) window.turnstile.remove(widgetRef.current);
       widgetRef.current = null;
     };
-  }, []);
+  }, [setToken]);
 
   useEffect(() => {
     if (widgetRef.current && window.turnstile) {
       window.turnstile.reset(widgetRef.current);
       setToken("");
     }
-  }, [resetKey]);
+  }, [resetKey, setToken]);
 
   if (!SITE_KEY) return null;
   return (
     <div>
       <div ref={containerRef} className="min-h-[65px]" />
+      {failed && (
+        <p className="mt-1 text-xs text-destructive">
+          確認を読み込めませんでした。ページを再読み込みしてください。
+        </p>
+      )}
       <input type="hidden" name="captchaToken" value={token} />
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { Captcha } from "@/components/auth/captcha";
+import { useActionState, useState } from "react";
+import { Captcha, CAPTCHA_ENABLED } from "@/components/auth/captcha";
 import { FormAlert, SubmitButton, TextField } from "@/components/form/form-parts";
 import type { FormState } from "@/lib/validators";
 import { joinQuestAsGuest, joinQuestAsMember } from "../../actions";
@@ -18,6 +18,7 @@ export function GuestJoinForm({
   code: string;
   submitLabel: string;
 }) {
+  const [captchaReady, setCaptchaReady] = useState(!CAPTCHA_ENABLED);
   const [state, formAction, pending] = useActionState(
     joinQuestAsGuest.bind(null, questId, code),
     initialState,
@@ -37,8 +38,10 @@ export function GuestJoinForm({
         errors={state.fieldErrors?.displayName}
         required
       />
-      <Captcha resetKey={state} />
-      <SubmitButton pending={pending}>{submitLabel}</SubmitButton>
+      <Captcha resetKey={state} onTokenChange={setCaptchaReady} />
+      <SubmitButton pending={pending} disabled={pending || !captchaReady}>
+        {submitLabel}
+      </SubmitButton>
     </form>
   );
 }

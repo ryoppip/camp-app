@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Captcha } from "@/components/auth/captcha";
+import { Captcha, CAPTCHA_ENABLED } from "@/components/auth/captcha";
 import { GoogleLogin } from "@/components/auth/google-login";
 import { FormAlert, SubmitButton, TextField } from "@/components/form/form-parts";
 import type { FormState } from "@/lib/validators";
@@ -14,6 +14,7 @@ const initialState: FormState = {};
 export function SignupForm() {
   const searchParams = useSearchParams();
   const next = searchParams.get("next") ?? "";
+  const [captchaReady, setCaptchaReady] = useState(!CAPTCHA_ENABLED);
   const [state, formAction, pending] = useActionState(signup, initialState);
 
   if (state.message) {
@@ -65,8 +66,8 @@ export function SignupForm() {
           required
         />
 
-        <Captcha resetKey={state} />
-        <SubmitButton pending={pending} className="mt-2">
+        <Captcha resetKey={state} onTokenChange={setCaptchaReady} />
+        <SubmitButton pending={pending} disabled={pending || !captchaReady} className="mt-2">
           登録する
         </SubmitButton>
 

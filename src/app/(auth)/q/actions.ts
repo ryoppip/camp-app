@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser, getOptionalUser } from "@/lib/auth";
-import { captchaTokenFrom } from "@/lib/captcha";
+import { captchaErrorMessage, captchaTokenFrom } from "@/lib/captcha";
 import { recruitLabel } from "@/lib/quest";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -96,7 +96,7 @@ export async function joinQuestAsGuest(
       return {
         error:
           error.code === "captcha_failed"
-            ? "ロボットではないことの確認ができませんでした。もう一度お試しください。"
+            ? captchaErrorMessage(error.message)
             : "参加できませんでした。時間をおいてもう一度お試しください。",
         values,
       };
