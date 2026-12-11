@@ -1,91 +1,149 @@
 "use client";
 
-import { useTransition } from "react";
-import { Check, Plus } from "lucide-react";
+import { useState, useTransition } from "react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
-import { formatRange, MAX_PERIODS, type PeriodDraft } from "@/lib/schedule";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  datesFromLabel,
+  formatRange,
+  MAX_PERIODS,
+  type PeriodDraft,
+  type YMD,
+} from "@/lib/schedule";
 import { addPeriodCandidate } from "@/app/(app)/quests/actions";
 
-type DatedPeriod = PeriodDraft & { start_date: string; end_date: string };
+const inputClass = "h-11 bg-card px-3 text-base placeholder:text-muted-foreground/55";
 
-const key = (p: PeriodDraft) => `${p.start_date}_${p.end_date}`;
-
-/** 「1月」「1月前半」「1月後半」のチップ。選んだものが日程の候補になる（最大 4 つ） */
-export function PeriodChips({
-  options,
-  selected,
-  onToggle,
+/**
+ * 日程の候補を 1 つ入力する欄。「2月後半」のように書けば日付は自動で付く。
+ * それ以外（GW など）は、日付を任意で指定できる（指定すると「行けない日」を選べる）。
+ */
+export function PeriodInput({
+  today,
+  onAdd,
   disabled,
 }: {
-  options: DatedPeriod[];
-  selected: PeriodDraft[];
-  onToggle: (p: DatedPeriod) => void;
+  today: YMD;
+  onAdd: (p: PeriodDraft) => boolean | Promise<boolean>;
   disabled?: boolean;
 }) {
-  const selectedKeys = new Set(selected.map(key));
-  const full = selected.length >= MAX_PERIODS;
+  const [label, setLabel] = useState("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [showDates, setShowDates] = useState(false);
+  const auto = datesFromLabel(label, today);
 
-  // 月ごとに 1 行にまとめる
-  const rows: DatedPeriod[][] = [];
-  for (const o of options) {
-    const month = o.start_date.slice(0, 7);
-    const row = rows.find((r) => r[0].start_date.slice(0, 7) === month);
-    if (row) row.push(o);
-    else rows.push([o]);
-  }
+  const add = async () => {
+    const value = label.trim();
+    if (!value) return;
+    const dates = auto ?? (start ? { start_date: start, end_date: end || start } : null);
+    const ok = await onAdd({
+      label: value,
+      start_date: dates?.start_date ?? null,
+      end_date: dates?.end_date ?? null,
+    });
+    if (ok) {
+      setLabel("");
+      setStart("");
+      setEnd("");
+      setShowDates(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-2">
-      {rows.map((row) => (
-        <div key={row[0].start_date} className="flex flex-wrap gap-2">
-          {row.map((o) => {
-            const on = selectedKeys.has(key(o));
-            return (
-              <button
-                key={key(o)}
-                type="button"
-                aria-pressed={on}
-                disabled={disabled || (!on && full)}
-                onClick={() => onToggle(o)}
-                title={formatRange(o.start_date, o.end_date)}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1 rounded-full border px-3 text-sm transition-colors disabled:opacity-40",
-                  on
-                    ? "border-forest bg-forest text-paper"
-                    : "border-border bg-card text-ink hover:border-forest hover:text-forest",
-                )}
-              >
-                {on ? (
-                  <Check className="size-3.5" aria-hidden />
-                ) : (
-                  <Plus className="size-3.5" aria-hidden />
-                )}
-                {o.label}
-              </button>
-            );
-          })}
-        </div>
-      ))}
+      <div className="flex gap-2">
+        <Input
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void add();
+            }
+          }}
+          placeholder="例：2月後半、GW、3月の3連休"
+          maxLength={40}
+          aria-label="追加する日程の候補"
+          className={`flex-1 ${inputClass}`}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 bg-card"
+          onClick={() => void add()}
+          disabled={disabled || !label.trim()}
+        >
+          <Plus aria-hidden />
+          追加
+        </Button>
+      </div>
+      {auto ? (
+        <p className="text-xs text-forest">
+          {formatRange(auto.start_date, auto.end_date)} として追加します
+        </p>
+      ) : (
+        label.trim() &&
+        (showDates ? (
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="period-start" className="text-xs text-muted-foreground">
+                初日（任意）
+              </Label>
+              <Input
+                id="period-start"
+                type="date"
+                value={start}
+                onChange={(e) => {
+                  setStart(e.target.value);
+                  if (!end || e.target.value > end) setEnd(e.target.value);
+                }}
+                className={inputClass}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="period-end" className="text-xs text-muted-foreground">
+                最終日（任意）
+              </Label>
+              <Input
+                id="period-end"
+                type="date"
+                value={end}
+                min={start || undefined}
+                onChange={(e) => setEnd(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowDates(true)}
+            className="self-start text-xs text-forest underline underline-offset-4"
+          >
+            日付も指定する（任意。指定すると行けない日を選んでもらえます）
+          </button>
+        ))
+      )}
     </div>
   );
 }
 
-/** 依頼主：貼り出した後に期間の候補を追加する */
-export function AddPeriodPicker({
+/** 依頼主：貼り出した後に日程の候補を追加する */
+export function AddPeriodForm({
   questId,
-  options,
-  existing,
+  today,
+  count,
 }: {
   questId: string;
-  options: DatedPeriod[];
-  existing: PeriodDraft[];
+  today: YMD;
+  count: number;
 }) {
   const [pending, startTransition] = useTransition();
-  const existingKeys = new Set(existing.map(key));
-  const available = options.filter((o) => !existingKeys.has(key(o)));
-
-  if (existing.length >= MAX_PERIODS) {
+  if (count >= MAX_PERIODS) {
     return (
       <p className="text-xs text-muted-foreground">
         候補は{MAX_PERIODS}つまでです。追加するには、どれかを削除してください。
@@ -93,16 +151,18 @@ export function AddPeriodPicker({
     );
   }
   return (
-    <PeriodChips
-      options={available}
-      selected={[]}
+    <PeriodInput
+      today={today}
       disabled={pending}
-      onToggle={(p) =>
-        startTransition(async () => {
-          const r = await addPeriodCandidate(questId, p);
-          if (r.ok) toast.success(`「${p.label}」を候補に追加しました`);
-          else toast.error(r.error);
-        })
+      onAdd={(p) =>
+        new Promise((resolve) =>
+          startTransition(async () => {
+            const r = await addPeriodCandidate(questId, p);
+            if (r.ok) toast.success(`「${p.label}」を候補に追加しました`);
+            else toast.error(r.error);
+            resolve(r.ok);
+          }),
+        )
       }
     />
   );

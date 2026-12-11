@@ -204,51 +204,11 @@ export function suggestQuestTitle(start: string | null, fallbackYear: number): s
 }
 
 // ---------------------------------------------------------------------
-// 期間の選択肢（「1月」「1月前半」「1月後半」）と、行けない日の集計
+// 行けない日の集計
 // ---------------------------------------------------------------------
 
 /** 日程の候補（期間）は最大 4 つ */
 export const MAX_PERIODS = 4;
-
-/**
- * 依頼主が選べる期間の選択肢。今日から months か月分の「◯月」「◯月前半」「◯月後半」。
- * すでに始まっている期間は出さない（今月の「◯月」、16日以降なら今月の「前半」も）。
- */
-export function periodOptions(today: YMD, months = 6): PeriodDraft[] {
-  const options: PeriodDraft[] = [];
-  let { y, m } = today;
-  for (let i = 0; i < months; i++) {
-    const last = daysInMonth(y, m);
-    const current = i === 0;
-    if (!current || today.d === 1) {
-      options.push({
-        label: `${m}月`,
-        start_date: toYmdString({ y, m, d: 1 }),
-        end_date: toYmdString({ y, m, d: last }),
-      });
-    }
-    if (!current || today.d <= 1) {
-      options.push({
-        label: `${m}月前半`,
-        start_date: toYmdString({ y, m, d: 1 }),
-        end_date: toYmdString({ y, m, d: 15 }),
-      });
-    }
-    if (!current || today.d <= 16) {
-      options.push({
-        label: `${m}月後半`,
-        start_date: toYmdString({ y, m, d: 16 }),
-        end_date: toYmdString({ y, m, d: last }),
-      });
-    }
-    m += 1;
-    if (m > 12) {
-      m = 1;
-      y += 1;
-    }
-  }
-  return options;
-}
 
 /** start〜end の日付を並べる */
 export function daysBetween(start: string, end: string | null): string[] {
@@ -341,3 +301,30 @@ export function calendarWeeks(days: string[]): (string | null)[][] {
 }
 
 export { WEEKDAYS };
+
+/**
+ * 「2月」「2月前半」「2月後半」「2月上旬/中旬/下旬」から日付の範囲を作る。
+ * 今日より前の月なら翌年とみなす。当てはまらなければ null。
+ */
+export function datesFromLabel(
+  label: string,
+  today: YMD,
+): { start_date: string; end_date: string } | null {
+  const text = label.trim().replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  const match = /^(\d{1,2})月(前半|後半|上旬|中旬|下旬)?$/.exec(text);
+  if (!match) return null;
+  const m = Number(match[1]);
+  if (m < 1 || m > 12) return null;
+  const y = m < today.m ? today.y + 1 : today.y;
+  const last = daysInMonth(y, m);
+  const [from, to] = (
+    {
+      前半: [1, 15],
+      後半: [16, last],
+      上旬: [1, 10],
+      中旬: [11, 20],
+      下旬: [21, last],
+    } as Record<string, [number, number]>
+  )[match[2] ?? ""] ?? [1, last];
+  return { start_date: toYmdString({ y, m, d: from }), end_date: toYmdString({ y, m, d: to }) };
+}

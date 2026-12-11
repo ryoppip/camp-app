@@ -89,17 +89,21 @@ export const periodDraftSchema = z
     message: "終わりの日は始まりの日以降にしてください",
   });
 
-/** 日付のある期間（「1月」「1月後半」など。行けない日をカレンダーで選ぶため日付は必須） */
+/** 日程の候補（期間）。日付は任意（あると「行けない日」をカレンダーで選べる） */
 export const datedPeriodSchema = z
   .object({
     label: candidateLabelSchema,
-    start_date: ymd,
-    end_date: ymd,
+    start_date: ymd.nullable(),
+    end_date: ymd.nullable(),
   })
-  .refine((p) => p.start_date <= p.end_date, {
+  .transform((p) => ({
+    ...p,
+    end_date: p.start_date ? (p.end_date ?? p.start_date) : null,
+  }))
+  .refine((p) => !p.start_date || !p.end_date || p.start_date <= p.end_date, {
     message: "終わりの日は始まりの日以降にしてください",
   })
-  .refine((p) => p.end_date <= addDays(p.start_date, 61), {
+  .refine((p) => !p.start_date || !p.end_date || p.end_date <= addDays(p.start_date, 61), {
     message: "期間は2か月以内にしてください",
   });
 

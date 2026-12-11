@@ -3,14 +3,14 @@
 import { useActionState, useState } from "react";
 import { CalendarCheck, CalendarSearch, MapPin, X } from "lucide-react";
 import { CampsiteInputs } from "@/components/quest/campsite-forms";
-import { PeriodChips } from "@/components/quest/period-picker";
+import { PeriodInput } from "@/components/quest/period-picker";
 import { FormAlert, SubmitButton, TextAreaField, TextField } from "@/components/form/form-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { ScheduleMode } from "@/lib/quest";
-import { formatRange, MAX_PERIODS, type PeriodDraft } from "@/lib/schedule";
+import { formatRange, MAX_PERIODS, type PeriodDraft, type YMD } from "@/lib/schedule";
 import type { FormState } from "@/lib/validators";
 import { createQuest } from "@/app/(app)/quests/actions";
 
@@ -22,7 +22,7 @@ const MODES: { value: ScheduleMode; title: string; body: string; icon: typeof Ca
   {
     value: "poll",
     title: "参加者で日程調整",
-    body: "「1月」「1月後半」などの候補から、受注した人が都合と行けない日を答えます",
+    body: "「1月後半」などの候補ごとに、受注した人が都合と行けない日を答えます",
     icon: CalendarSearch,
   },
   {
@@ -33,17 +33,15 @@ const MODES: { value: ScheduleMode; title: string; body: string; icon: typeof Ca
   },
 ];
 
-type DatedPeriod = PeriodDraft & { start_date: string; end_date: string };
-
 export function CreateQuestForm({
   guildId,
-  periodOptions,
+  today,
   defaultPeriods,
   titlePlaceholder,
 }: {
   guildId: string;
-  periodOptions: DatedPeriod[];
-  defaultPeriods: DatedPeriod[];
+  today: YMD;
+  defaultPeriods: PeriodDraft[];
   titlePlaceholder: string;
 }) {
   const [state, formAction, pending] = useActionState(
@@ -53,16 +51,19 @@ export function CreateQuestForm({
   const [mode, setMode] = useState<ScheduleMode>(
     (state.values?.scheduleMode as ScheduleMode | undefined) ?? "poll",
   );
-  const [periods, setPeriods] = useState<DatedPeriod[]>(defaultPeriods);
+  const [periods, setPeriods] = useState<PeriodDraft[]>(defaultPeriods);
   const [campsites, setCampsites] = useState<{ name: string; url: string }[]>([]);
   const [startDate, setStartDate] = useState(state.values?.startDate ?? "");
   const [endDate, setEndDate] = useState(state.values?.endDate ?? "");
 
-  const togglePeriod = (p: DatedPeriod) => {
-    const same = (q: DatedPeriod) => q.start_date === p.start_date && q.end_date === p.end_date;
-    if (periods.some(same)) setPeriods(periods.filter((q) => !same(q)));
-    else if (periods.length < MAX_PERIODS)
-      setPeriods([...periods, p].sort((a, b) => a.start_date.localeCompare(b.start_date)));
+  const addPeriod = (p: PeriodDraft) => {
+    if (periods.length >= MAX_PERIODS) return false;
+    if (periods.some((q) => q.label === p.label)) {
+      window.alert(`「${p.label}」はもう候補にあります`);
+      return false;
+    }
+    setPeriods([...periods, p]);
+    return true;
   };
 
   return (
@@ -167,18 +168,47 @@ export function CreateQuestForm({
             日程の候補（{MAX_PERIODS}つまで）
           </legend>
           <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
-            タップして選びます。受注した人は、候補ごとに ◎△× と、その中で行けない日を答えます。
+            受注した人は、候補ごとに ◎△×
+            と、日付のある候補ではその中の行けない日を答えます。いらない候補は ×
+            で外し、下から自由に追加できます。
           </p>
-          <PeriodChips options={periodOptions} selected={periods} onToggle={togglePeriod} />
+
           {periods.length > 0 ? (
-            <p className="text-xs text-forest">
-              選んだ候補：
-              {periods
-                .map((p) => `${p.label}（${formatRange(p.start_date, p.end_date)}）`)
-                .join("、")}
-            </p>
+            <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
+              {periods.map((p, i) => (
+                <li key={`${p.label}-${i}`} className="flex items-center gap-3 py-2 pr-2 pl-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-ink">{p.label}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {p.start_date
+                        ? formatRange(p.start_date, p.end_date)
+                        : "日付なし（◎△× だけ）"}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`${p.label}を候補から外す`}
+                    onClick={() => setPeriods(periods.filter((_, j) => j !== i))}
+                  >
+                    <X aria-hidden />
+                  </Button>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <p className="text-xs text-ember">候補を1つ以上選んでください。</p>
+            <p className="rounded-xl border border-dashed border-border px-4 py-4 text-center text-sm text-muted-foreground">
+              候補がありません。下から追加してください。
+            </p>
+          )}
+
+          {periods.length < MAX_PERIODS ? (
+            <PeriodInput today={today} onAdd={addPeriod} />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              候補は{MAX_PERIODS}つまでです。追加するには、どれかを × で外してください。
+            </p>
           )}
           {state.fieldErrors?.periods?.[0] && (
             <p className="text-xs text-destructive">{state.fieldErrors.periods[0]}</p>

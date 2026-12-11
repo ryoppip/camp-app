@@ -10,7 +10,7 @@ import { AvailabilityCalendar } from "@/components/quest/availability-calendar";
 import { AddCampsiteForm } from "@/components/quest/campsite-forms";
 import { DecideDatesForm } from "@/components/quest/decide-dates-form";
 import { GuestNotice } from "@/components/quest/guest-notice";
-import { AddPeriodPicker } from "@/components/quest/period-picker";
+import { AddPeriodForm } from "@/components/quest/period-picker";
 import { QuestHeader } from "@/components/quest/quest-header";
 import { QuestSkeleton } from "@/components/quest/quest-skeleton";
 import { ResultsView } from "@/components/quest/results-view";
@@ -33,7 +33,6 @@ import {
   formatDecided,
   formatNights,
   formatRange,
-  periodOptions,
   type CandidateTally,
 } from "@/lib/schedule";
 import { recruitLabel } from "@/lib/quest";
@@ -517,10 +516,6 @@ async function LeaderTools({
   campsites: CampsitePoll;
 }) {
   const today = await todayInJapan();
-  const options = periodOptions(today, 6).filter(
-    (o): o is typeof o & { start_date: string; end_date: string } =>
-      Boolean(o.start_date && o.end_date),
-  );
   const memberIds = quest.members.map((m) => m.userId);
   // 全員が行ける最初の日を、決定フォームの初日の候補にする
   const firstAllOk = view.candidates
@@ -554,17 +549,9 @@ async function LeaderTools({
         <div>
           <h3 className="text-sm font-medium text-ink">日程の候補を追加する</h3>
           <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
-            候補は4つまで。タップすると追加されます。
+            候補は4つまで。「2月後半」のように書くと日付が自動で付きます。
           </p>
-          <AddPeriodPicker
-            questId={quest.id}
-            options={options}
-            existing={view.candidates.map((c) => ({
-              label: c.label,
-              start_date: c.startDate,
-              end_date: c.endDate,
-            }))}
-          />
+          <AddPeriodForm questId={quest.id} today={today} count={view.candidates.length} />
         </div>
       )}
 

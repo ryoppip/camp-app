@@ -193,7 +193,7 @@ export async function submitAnswers(
 
 export async function addPeriodCandidate(
   questId: string,
-  period: { label: string; start_date: string; end_date: string },
+  period: { label: string; start_date: string | null; end_date: string | null },
 ): Promise<ActionResult> {
   await getCurrentUser();
   if (!isUuid(questId)) return fail("クエストが見つかりません");
