@@ -156,8 +156,8 @@ export function CreateQuestForm({
       <fieldset className={cn("flex flex-col gap-3", mode === "fixed" && "hidden")}>
         <legend className="text-sm font-medium text-ink">日程の候補</legend>
         <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
-          行けそうな時期を、ボタンから{PRESET_PERIODS}
-          つまで選んでください（1つ以上）。受注した人は、それぞれの時期に行けるかと、その中の行けない日を答えます。GW
+          枠を押して、行けそうな時期を{PRESET_PERIODS}つまで選んでください（1つ以上）。
+          受注した人は、それぞれの時期に行けるかと、その中の行けない日を答えます。GW
           などは「5つ目の候補」に自由に書けます。
         </p>
         <PeriodSlots today={today} onChange={setPeriods} />

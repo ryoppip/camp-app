@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, X } from "lucide-react";
+import { ChevronDown, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -209,7 +209,7 @@ function freeToPeriod(s: FreeSlot, today: YMD): PeriodDraft | null {
 }
 
 /**
- * 日程の候補：4 つの枠は「○月」「○月前半」「○月後半」のボタンから選ぶ。
+ * 日程の候補：4 つの枠。枠を押すと月のボタンが出て、月 →「まるごと・前半・後半」と選ぶ。
  * 5 つ目は任意で、自由に書ける（GW など）。
  */
 export function PeriodSlots({
@@ -220,117 +220,156 @@ export function PeriodSlots({
   onChange: (periods: PeriodDraft[]) => void;
 }) {
   const rows = monthRows(today);
-  const [picked, setPicked] = useState<MonthOption[]>([]);
+  const [slots, setSlots] = useState<(MonthOption | null)[]>(() =>
+    Array.from({ length: PRESET_PERIODS }, () => null),
+  );
   const [free, setFree] = useState<FreeSlot | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [month, setMonth] = useState<MonthRow | null>(null);
 
-  const emit = (nextPicked: MonthOption[], nextFree: FreeSlot | null) => {
-    const periods: PeriodDraft[] = nextPicked.map((o) => ({
-      label: o.label,
-      start_date: o.start,
-      end_date: o.end,
-    }));
+  const emit = (nextSlots: (MonthOption | null)[], nextFree: FreeSlot | null) => {
+    const periods: PeriodDraft[] = nextSlots
+      .filter((o): o is MonthOption => o !== null)
+      .map((o) => ({ label: o.label, start_date: o.start, end_date: o.end }));
     const extra = nextFree ? freeToPeriod(nextFree, today) : null;
     onChange(extra ? [...periods, extra] : periods);
   };
 
-  const toggle = (o: MonthOption) => {
-    const selected = picked.some((p) => p.label === o.label);
-    if (!selected && picked.length >= PRESET_PERIODS) return;
-    const next = selected
-      ? picked.filter((p) => p.label !== o.label)
-      : [...picked, o].sort((a, b) =>
-          a.start === b.start ? a.end.localeCompare(b.end) : a.start.localeCompare(b.start),
-        );
-    setPicked(next);
+  const setSlot = (i: number, o: MonthOption | null) => {
+    const next = slots.map((s, j) => (j === i ? o : s));
+    setSlots(next);
     emit(next, free);
+  };
+
+  const open = (i: number) => {
+    if (editing === i) {
+      setEditing(null);
+      return;
+    }
+    setEditing(i);
+    const current = slots[i];
+    setMonth(current ? (rows.find((r) => r.options.includes(current)) ?? null) : null);
+  };
+
+  const choose = (i: number, o: MonthOption) => {
+    setSlot(i, o);
+    setEditing(null);
+    setMonth(null);
   };
 
   const updateFree = (next: FreeSlot | null) => {
     setFree(next);
-    emit(picked, next);
+    emit(slots, next);
   };
 
-  const full = picked.length >= PRESET_PERIODS;
+  const usedElsewhere = (i: number, o: MonthOption) =>
+    slots.some((s, j) => j !== i && s?.label === o.label);
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* 選んだ候補（4 つの枠） */}
+    <div className="flex flex-col gap-3">
       <ol className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
-        {Array.from({ length: PRESET_PERIODS }, (_, i) => {
-          const o = picked[i];
-          return (
-            <li key={i} className="flex min-h-12 items-center gap-3 py-1.5 pr-1.5 pl-4">
-              <span className="w-11 shrink-0 text-xs text-muted-foreground">候補{i + 1}</span>
-              {o ? (
-                <>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-ink">{o.label}</p>
-                    <p className="text-xs text-forest">{formatRange(o.start, o.end)}</p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`${o.label}を候補から外す`}
-                    onClick={() => toggle(o)}
-                  >
-                    <X aria-hidden />
-                  </Button>
-                </>
-              ) : (
-                <span className="text-sm text-muted-foreground/60">下のボタンから選ぶ</span>
+        {slots.map((o, i) => (
+          <li key={i}>
+            <div className="flex min-h-12 items-center gap-1 pr-1.5">
+              <button
+                type="button"
+                onClick={() => open(i)}
+                aria-expanded={editing === i}
+                className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-1.5 pl-4 text-left"
+              >
+                <span className="w-11 shrink-0 text-xs text-muted-foreground">候補{i + 1}</span>
+                {o ? (
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-ink">{o.label}</span>
+                    <span className="block text-xs text-forest">{formatRange(o.start, o.end)}</span>
+                  </span>
+                ) : (
+                  <span className="flex-1 text-sm text-muted-foreground/60">
+                    {editing === i ? "月を選んでください" : "押して選ぶ"}
+                  </span>
+                )}
+                <ChevronDown
+                  className={cn(
+                    "size-4 shrink-0 text-muted-foreground transition-transform",
+                    editing === i && "rotate-180",
+                  )}
+                  aria-hidden
+                />
+              </button>
+              {o && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`${o.label}を候補から外す`}
+                  onClick={() => {
+                    setSlot(i, null);
+                    if (editing === i) setEditing(null);
+                  }}
+                >
+                  <X aria-hidden />
+                </Button>
               )}
-            </li>
-          );
-        })}
-      </ol>
+            </div>
 
-      {/* 月のボタン */}
-      <div className="flex flex-col gap-1.5">
-        <p className="text-xs text-muted-foreground">
-          {full
-            ? `${PRESET_PERIODS}つ選びました。変えるときは、選んだボタンをもう一度押すか × で外してください。`
-            : `あと${PRESET_PERIODS - picked.length}つ選べます`}
-        </p>
-        {rows.map((row, i) => (
-          <div key={`${row.y}-${row.m}`}>
-            {(i === 0 || row.m === 1) && (
-              <p className="mt-1 mb-1 text-xs font-medium text-muted-foreground">{row.y}年</p>
-            )}
-            <div className="flex items-center gap-2">
-              <span className="w-9 shrink-0 text-right text-sm font-medium text-ink">
-                {row.m}月
-              </span>
-              <div className="grid flex-1 grid-cols-3 gap-1.5">
-                {(["まるごと", "前半", "後半"] as const).map((part) => {
-                  const o = row.options.find((x) => x.part === part);
-                  if (!o) return <span key={part} aria-hidden />;
-                  const selected = picked.some((p) => p.label === o.label);
-                  return (
+            {editing === i && (
+              <div className="flex flex-col gap-2 border-t border-border bg-paper/60 p-3">
+                <div className="grid grid-cols-4 gap-1.5">
+                  {rows.map((row, k) => (
                     <button
-                      key={part}
+                      key={`${row.y}-${row.m}`}
                       type="button"
-                      aria-pressed={selected}
-                      aria-label={o.label}
-                      disabled={!selected && full}
-                      onClick={() => toggle(o)}
+                      aria-pressed={month === row}
+                      onClick={() => setMonth(row)}
                       className={cn(
-                        "h-10 rounded-lg border text-sm transition-colors",
-                        selected
+                        "flex h-11 flex-col items-center justify-center rounded-lg border text-sm leading-tight transition-colors",
+                        month?.y === row.y && month?.m === row.m
                           ? "border-forest bg-forest font-medium text-white"
                           : "border-border bg-card text-ink hover:bg-forest-soft",
-                        !selected && full && "opacity-40",
                       )}
                     >
-                      {part}
+                      {row.m}月
+                      {(k === 0 || row.m === 1) && (
+                        <span className="text-[10px] opacity-70">{row.y}</span>
+                      )}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
+                {month && (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(["まるごと", "前半", "後半"] as const).map((part) => {
+                      const opt = month.options.find((x) => x.part === part);
+                      if (!opt) return <span key={part} aria-hidden />;
+                      const used = usedElsewhere(i, opt);
+                      const selected = o?.label === opt.label;
+                      return (
+                        <button
+                          key={part}
+                          type="button"
+                          disabled={used}
+                          onClick={() => choose(i, opt)}
+                          className={cn(
+                            "flex h-12 flex-col items-center justify-center rounded-lg border text-sm leading-tight transition-colors",
+                            selected
+                              ? "border-forest bg-forest font-medium text-white"
+                              : "border-forest/40 bg-card text-ink hover:bg-forest-soft",
+                            used && "opacity-40",
+                          )}
+                        >
+                          {month.m}月{part === "まるごと" ? "" : part}
+                          <span className="text-[10px] opacity-70">
+                            {used ? "選択済み" : formatRange(opt.start, opt.end)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            </div>
-          </div>
+            )}
+          </li>
         ))}
-      </div>
+      </ol>
 
       {/* 5 つ目：自由に書く（任意） */}
       {free ? (
