@@ -131,6 +131,8 @@ export type QuestDetail = QuestSummary & {
   isLeader: boolean;
   /** LINE で送る招待リンク（/q/<クエストID>/<ギルドの招待キー>） */
   invitePath: string;
+  /** 決まったキャンプ場の候補 ID（未定なら null） */
+  campsiteCandidateId: string | null;
 };
 
 /**
@@ -145,7 +147,7 @@ export const getQuest = cache(
     const { data, error } = await supabase
       .from("quests")
       .select(
-        `${SUMMARY_COLUMNS.replace("guilds ( name )", "guilds ( name, invite_code )")}, description, schedule_step, selected_period_id`,
+        `${SUMMARY_COLUMNS.replace("guilds ( name )", "guilds ( name, invite_code )")}, description, schedule_step, selected_period_id, campsite_candidate_id`,
       )
       .eq("id", questId)
       .maybeSingle();
@@ -157,6 +159,7 @@ export const getQuest = cache(
       description: string | null;
       schedule_step: number;
       selected_period_id: string | null;
+      campsite_candidate_id: string | null;
     };
     const summary = toSummary(row, userId);
     const me = summary.members.find((m) => m.userId === userId) ?? null;
@@ -170,6 +173,7 @@ export const getQuest = cache(
       me,
       isLeader: me?.role === "leader",
       invitePath: `/q/${row.id}/${row.guilds?.invite_code ?? ""}`,
+      campsiteCandidateId: row.campsite_candidate_id,
     };
   },
 );
@@ -187,6 +191,8 @@ export type ScheduleResponse = {
   candidateId: string;
   userId: string;
   answer: DateAnswer;
+  /** 行けない日（◎△ のときだけ） */
+  ngDates: string[];
 };
 
 /** 日程候補と全員の回答 */
@@ -205,7 +211,7 @@ export const getSchedule = cache(
         .order("created_at", { ascending: true }),
       supabase
         .from("date_responses")
-        .select("candidate_id, user_id, answer")
+        .select("candidate_id, user_id, answer, ng_dates")
         .eq("quest_id", questId),
     ]);
     if (candidatesResult.error) throw candidatesResult.error;
@@ -224,7 +230,33 @@ export const getSchedule = cache(
         candidateId: r.candidate_id,
         userId: r.user_id,
         answer: r.answer,
+        ngDates: r.ng_dates ?? [],
       })),
+    };
+  },
+);
+
+export type CampsiteCandidate = { id: string; name: string; url: string | null };
+export type CampsiteVote = { userId: string; candidateId: string };
+
+/** キャンプ場アンケートの候補と投票 */
+export const getCampsitePoll = cache(
+  async (questId: string): Promise<{ candidates: CampsiteCandidate[]; votes: CampsiteVote[] }> => {
+    const supabase = await createClient();
+    const [candidatesResult, votesResult] = await Promise.all([
+      supabase
+        .from("campsite_candidates")
+        .select("id, name, url")
+        .eq("quest_id", questId)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }),
+      supabase.from("campsite_votes").select("user_id, candidate_id").eq("quest_id", questId),
+    ]);
+    if (candidatesResult.error) throw candidatesResult.error;
+    if (votesResult.error) throw votesResult.error;
+    return {
+      candidates: candidatesResult.data,
+      votes: votesResult.data.map((v) => ({ userId: v.user_id, candidateId: v.candidate_id })),
     };
   },
 );

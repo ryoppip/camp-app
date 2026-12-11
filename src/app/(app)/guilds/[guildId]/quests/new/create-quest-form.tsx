@@ -1,23 +1,20 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CalendarCheck, CalendarSearch, Plus, X } from "lucide-react";
-import {
-  FormAlert,
-  SubmitButton,
-  TextAreaField,
-  TextField,
-} from "@/components/form/form-parts";
+import { CalendarCheck, CalendarSearch, MapPin, X } from "lucide-react";
+import { CampsiteInputs } from "@/components/quest/campsite-forms";
+import { PeriodChips } from "@/components/quest/period-picker";
+import { FormAlert, SubmitButton, TextAreaField, TextField } from "@/components/form/form-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { ScheduleMode } from "@/lib/quest";
-import { formatRange, type PeriodDraft } from "@/lib/schedule";
+import { formatRange, MAX_PERIODS, type PeriodDraft } from "@/lib/schedule";
 import type { FormState } from "@/lib/validators";
 import { createQuest } from "@/app/(app)/quests/actions";
 
-const MAX_PERIODS = 12;
+const MAX_CAMPSITES = 5;
 const CAPACITY_OPTIONS = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20];
 const inputClass = "h-11 bg-card px-3 text-base placeholder:text-muted-foreground/55";
 
@@ -25,7 +22,7 @@ const MODES: { value: ScheduleMode; title: string; body: string; icon: typeof Ca
   {
     value: "poll",
     title: "参加者で日程調整",
-    body: "受注した人で、大まかな期間 → 具体的な日付の順に決めます",
+    body: "「1月」「1月後半」などの候補から、受注した人が都合と行けない日を答えます",
     icon: CalendarSearch,
   },
   {
@@ -36,13 +33,17 @@ const MODES: { value: ScheduleMode; title: string; body: string; icon: typeof Ca
   },
 ];
 
+type DatedPeriod = PeriodDraft & { start_date: string; end_date: string };
+
 export function CreateQuestForm({
   guildId,
+  periodOptions,
   defaultPeriods,
   titlePlaceholder,
 }: {
   guildId: string;
-  defaultPeriods: PeriodDraft[];
+  periodOptions: DatedPeriod[];
+  defaultPeriods: DatedPeriod[];
   titlePlaceholder: string;
 }) {
   const [state, formAction, pending] = useActionState(
@@ -52,16 +53,16 @@ export function CreateQuestForm({
   const [mode, setMode] = useState<ScheduleMode>(
     (state.values?.scheduleMode as ScheduleMode | undefined) ?? "poll",
   );
-  const [periods, setPeriods] = useState<PeriodDraft[]>(defaultPeriods);
-  const [newLabel, setNewLabel] = useState("");
+  const [periods, setPeriods] = useState<DatedPeriod[]>(defaultPeriods);
+  const [campsites, setCampsites] = useState<{ name: string; url: string }[]>([]);
   const [startDate, setStartDate] = useState(state.values?.startDate ?? "");
   const [endDate, setEndDate] = useState(state.values?.endDate ?? "");
 
-  const addPeriod = () => {
-    const label = newLabel.trim();
-    if (!label || periods.length >= MAX_PERIODS) return;
-    setPeriods([...periods, { label, start_date: null, end_date: null }]);
-    setNewLabel("");
+  const togglePeriod = (p: DatedPeriod) => {
+    const same = (q: DatedPeriod) => q.start_date === p.start_date && q.end_date === p.end_date;
+    if (periods.some(same)) setPeriods(periods.filter((q) => !same(q)));
+    else if (periods.length < MAX_PERIODS)
+      setPeriods([...periods, p].sort((a, b) => a.start_date.localeCompare(b.start_date)));
   };
 
   return (
@@ -98,7 +99,10 @@ export function CreateQuestForm({
                 )}
               >
                 <Icon
-                  className={cn("mt-0.5 size-5 shrink-0", selected ? "text-forest" : "text-muted-foreground")}
+                  className={cn(
+                    "mt-0.5 size-5 shrink-0",
+                    selected ? "text-forest" : "text-muted-foreground",
+                  )}
                   aria-hidden
                 />
                 <span>
@@ -159,68 +163,22 @@ export function CreateQuestForm({
         </fieldset>
       ) : (
         <fieldset className="flex flex-col gap-3">
-          <legend className="text-sm font-medium text-ink">日程の候補</legend>
+          <legend className="text-sm font-medium text-ink">
+            日程の候補（{MAX_PERIODS}つまで）
+          </legend>
           <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
-            受注した人に、まず大まかな期間で都合を聞きます。あとから追加・削除もできます。
+            タップして選びます。受注した人は、候補ごとに ◎△× と、その中で行けない日を答えます。
           </p>
-
+          <PeriodChips options={periodOptions} selected={periods} onToggle={togglePeriod} />
           {periods.length > 0 ? (
-            <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
-              {periods.map((p, i) => (
-                <li key={`${p.label}-${i}`} className="flex items-center gap-3 py-2 pr-2 pl-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-ink">{p.label}</p>
-                    {p.start_date && (
-                      <p className="text-xs text-muted-foreground">
-                        {formatRange(p.start_date, p.end_date)}
-                      </p>
-                    )}
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`${p.label}を候補から外す`}
-                    onClick={() => setPeriods(periods.filter((_, j) => j !== i))}
-                  >
-                    <X aria-hidden />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="rounded-xl border border-dashed border-border px-4 py-4 text-center text-sm text-muted-foreground">
-              候補がありません。下から追加してください。
+            <p className="text-xs text-forest">
+              選んだ候補：
+              {periods
+                .map((p) => `${p.label}（${formatRange(p.start_date, p.end_date)}）`)
+                .join("、")}
             </p>
-          )}
-
-          {periods.length < MAX_PERIODS && (
-            <div className="flex gap-2">
-              <Input
-                value={newLabel}
-                onChange={(e) => setNewLabel(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    addPeriod();
-                  }
-                }}
-                placeholder="例：GW、3連休、2月のどこか"
-                maxLength={40}
-                aria-label="追加する候補の名前"
-                className={`flex-1 ${inputClass}`}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 bg-card"
-                onClick={addPeriod}
-                disabled={!newLabel.trim()}
-              >
-                <Plus aria-hidden />
-                追加
-              </Button>
-            </div>
+          ) : (
+            <p className="text-xs text-ember">候補を1つ以上選んでください。</p>
           )}
           {state.fieldErrors?.periods?.[0] && (
             <p className="text-xs text-destructive">{state.fieldErrors.periods[0]}</p>
@@ -228,6 +186,57 @@ export function CreateQuestForm({
           <input type="hidden" name="periods" value={JSON.stringify(periods)} />
         </fieldset>
       )}
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-sm font-medium text-ink">
+          キャンプ場の候補
+          <span className="ml-1 text-xs font-normal text-muted-foreground">
+            （任意・{MAX_CAMPSITES}つまで）
+          </span>
+        </legend>
+        <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
+          候補を入れると、受注した人が行きたいところに 1 人 1
+          票で投票できます。決まっていなければ空のままで大丈夫です。
+        </p>
+        {campsites.length > 0 && (
+          <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
+            {campsites.map((c, i) => (
+              <li key={`${c.name}-${i}`} className="flex items-center gap-3 py-2 pr-2 pl-4">
+                <MapPin className="size-4 shrink-0 text-forest" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-ink">{c.name}</p>
+                  {c.url && <p className="truncate text-xs text-muted-foreground">{c.url}</p>}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`${c.name}を候補から外す`}
+                  onClick={() => setCampsites(campsites.filter((_, j) => j !== i))}
+                >
+                  <X aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {campsites.length < MAX_CAMPSITES && (
+          <CampsiteInputs
+            onAdd={(c) => {
+              if (c.url && !/^https?:\/\/\S+$/.test(c.url)) {
+                window.alert("URL は https:// から入力してください");
+                return false;
+              }
+              setCampsites([...campsites, c]);
+              return true;
+            }}
+          />
+        )}
+        {state.fieldErrors?.campsites?.[0] && (
+          <p className="text-xs text-destructive">{state.fieldErrors.campsites[0]}</p>
+        )}
+        <input type="hidden" name="campsites" value={JSON.stringify(campsites)} />
+      </fieldset>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="field-capacity" className="text-ink">

@@ -5,7 +5,7 @@ import { PageHeading } from "@/components/app/page-heading";
 import { FormSkeleton } from "@/components/form/form-skeleton";
 import { getCurrentUser } from "@/lib/auth";
 import { getGuild } from "@/lib/data/guilds";
-import { halfMonthPeriods, suggestQuestTitle } from "@/lib/schedule";
+import { halfMonthPeriods, MAX_PERIODS, periodOptions, suggestQuestTitle } from "@/lib/schedule";
 import { todayInJapan } from "@/lib/today";
 import { CreateQuestForm } from "./create-quest-form";
 
@@ -30,7 +30,10 @@ async function NewQuestContent({ params }: Pick<Props, "params">) {
   if (!guild) notFound();
 
   const today = await todayInJapan();
-  const periods = halfMonthPeriods(today, 6);
+  const dated = <T extends { start_date: string | null; end_date: string | null }>(p: T) =>
+    p as T & { start_date: string; end_date: string };
+  const options = periodOptions(today, 6).map(dated);
+  const periods = halfMonthPeriods(today, MAX_PERIODS).map(dated);
 
   return (
     <>
@@ -42,6 +45,7 @@ async function NewQuestContent({ params }: Pick<Props, "params">) {
       />
       <CreateQuestForm
         guildId={guild.id}
+        periodOptions={options}
         defaultPeriods={periods}
         titlePlaceholder={`例：${suggestQuestTitle(periods[0]?.start_date ?? null, today.y)}`}
       />

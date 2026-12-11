@@ -126,6 +126,7 @@ export type Database = {
           selected_period_id: string | null;
           start_date: string | null;
           end_date: string | null;
+          campsite_candidate_id: string | null;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -143,6 +144,7 @@ export type Database = {
           selected_period_id?: string | null;
           start_date?: string | null;
           end_date?: string | null;
+          campsite_candidate_id?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -160,6 +162,7 @@ export type Database = {
           selected_period_id?: string | null;
           start_date?: string | null;
           end_date?: string | null;
+          campsite_candidate_id?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -281,6 +284,7 @@ export type Database = {
           user_id: string;
           quest_id: string;
           answer: Database["public"]["Enums"]["date_answer"];
+          ng_dates: string[];
           comment: string | null;
           updated_at: string;
         };
@@ -289,6 +293,7 @@ export type Database = {
           user_id?: string;
           quest_id?: string;
           answer: Database["public"]["Enums"]["date_answer"];
+          ng_dates?: string[];
           comment?: string | null;
           updated_at?: string;
         };
@@ -297,6 +302,7 @@ export type Database = {
           user_id?: string;
           quest_id?: string;
           answer?: Database["public"]["Enums"]["date_answer"];
+          ng_dates?: string[];
           comment?: string | null;
           updated_at?: string;
         };
@@ -324,6 +330,70 @@ export type Database = {
           },
         ];
       };
+      campsite_candidates: {
+        Row: {
+          id: string;
+          quest_id: string;
+          name: string;
+          url: string | null;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          quest_id: string;
+          name: string;
+          url?: string | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          quest_id?: string;
+          name?: string;
+          url?: string | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "campsite_candidates_quest_id_fkey";
+            columns: ["quest_id"];
+            isOneToOne: false;
+            referencedRelation: "quests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      campsite_votes: {
+        Row: {
+          quest_id: string;
+          user_id: string;
+          candidate_id: string;
+          created_at: string;
+        };
+        Insert: {
+          quest_id: string;
+          user_id: string;
+          candidate_id: string;
+          created_at?: string;
+        };
+        Update: {
+          quest_id?: string;
+          user_id?: string;
+          candidate_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "campsite_votes_candidate_id_fkey";
+            columns: ["candidate_id"];
+            isOneToOne: false;
+            referencedRelation: "campsite_candidates";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -345,8 +415,21 @@ export type Database = {
           p_start_date?: string | null;
           p_end_date?: string | null;
           p_periods?: Json;
+          p_campsites?: Json;
         };
         Returns: string;
+      };
+      decide_campsite: {
+        Args: { p_quest_id: string; p_candidate_id: string | null };
+        Returns: undefined;
+      };
+      decide_schedule_dates: {
+        Args: { p_quest_id: string; p_start_date: string; p_end_date: string };
+        Returns: undefined;
+      };
+      submit_quest_answers: {
+        Args: { p_quest_id: string; p_dates: Json | null; p_campsite_id: string | null };
+        Returns: undefined;
       };
       decide_schedule: {
         Args: { p_quest_id: string; p_candidate_id: string };

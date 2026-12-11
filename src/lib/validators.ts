@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { addDays } from "@/lib/schedule";
 
 /** フォーム送信の結果。useActionState で受け取る */
 export type FormState = {
@@ -47,11 +48,7 @@ export const guildSchema = z.object({
 export const inviteCodeSchema = z
   .string()
   .transform((v) => v.replace(/[\s-]/g, "").toUpperCase())
-  .pipe(
-    z
-      .string()
-      .regex(/^[A-HJ-NP-Z2-9]{8}$/, "招待キーは英数字8文字です（例: K7QF-M2XP）"),
-  );
+  .pipe(z.string().regex(/^[A-HJ-NP-Z2-9]{8}$/, "招待キーは英数字8文字です（例: K7QF-M2XP）"));
 
 export const uuidSchema = z.uuid();
 
@@ -92,6 +89,43 @@ export const periodDraftSchema = z
     message: "終わりの日は始まりの日以降にしてください",
   });
 
+/** 日付のある期間（「1月」「1月後半」など。行けない日をカレンダーで選ぶため日付は必須） */
+export const datedPeriodSchema = z
+  .object({
+    label: candidateLabelSchema,
+    start_date: ymd,
+    end_date: ymd,
+  })
+  .refine((p) => p.start_date <= p.end_date, {
+    message: "終わりの日は始まりの日以降にしてください",
+  })
+  .refine((p) => p.end_date <= addDays(p.start_date, 61), {
+    message: "期間は2か月以内にしてください",
+  });
+
+/** キャンプ場の候補（名前は必須、URL は任意） */
+export const campsiteSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "キャンプ場の名前を入力してください")
+    .max(60, "キャンプ場の名前は60文字以内で入力してください"),
+  url: z
+    .string()
+    .trim()
+    .max(500, "URL が長すぎます")
+    .refine((v) => v === "" || /^https?:\/\/\S+$/.test(v), "URL は https:// から入力してください")
+    .optional()
+    .transform((v) => (v ? v : null)),
+});
+
+/** 日程の回答 1 件（送信用） */
+export const dateAnswerItemSchema = z.object({
+  candidate_id: z.uuid(),
+  answer: z.enum(["yes", "maybe", "no"]),
+  ng_dates: z.array(ymd).max(62),
+});
+
 export const questSchema = z
   .object({
     title: z
@@ -121,9 +155,17 @@ export const questSchema = z
       ),
     startDate: ymd.or(z.literal("")).optional(),
     endDate: ymd.or(z.literal("")).optional(),
-    periods: z.array(periodDraftSchema).max(12, "日程の候補は12個までです"),
+    periods: z.array(datedPeriodSchema).max(4, "日程の候補は4つまでです"),
+    campsites: z.array(campsiteSchema).max(5, "キャンプ場の候補は5つまでです"),
   })
   .superRefine((q, ctx) => {
+    if (q.scheduleMode === "poll" && q.periods.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["periods"],
+        message: "日程の候補を1つ以上選んでください",
+      });
+    }
     if (q.scheduleMode === "fixed") {
       if (!q.startDate) {
         ctx.addIssue({ code: "custom", path: ["startDate"], message: "初日を選んでください" });

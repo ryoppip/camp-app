@@ -3,12 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { formatRange, type DateAnswer } from "@/lib/schedule";
+import { z } from "zod";
+import type { DateAnswer } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/server";
 import {
-  candidateLabelSchema,
-  dateAnswerSchema,
+  campsiteSchema,
+  dateAnswerItemSchema,
   dateCandidateSchema,
+  datedPeriodSchema,
   fieldErrorsOf,
   formValues,
   questSchema,
@@ -47,22 +49,31 @@ export async function createQuest(
     "startDate",
     "endDate",
     "periods",
+    "campsites",
   ]);
   if (!isUuid(guildId)) return { error: "ギルドが見つかりません", values };
 
   let periods: unknown = [];
+  let campsites: unknown = [];
   try {
     periods = JSON.parse(values.periods || "[]");
+    campsites = JSON.parse(values.campsites || "[]");
   } catch {
-    return { error: "日程の候補を読み取れませんでした", values };
+    return { error: "入力を読み取れませんでした", values };
   }
 
-  const parsed = questSchema.safeParse({ ...values, periods });
+  const parsed = questSchema.safeParse({ ...values, periods, campsites });
   if (!parsed.success) {
     const fieldErrors = fieldErrorsOf(parsed.error);
-    const periodError = parsed.error.issues.find((i) => i.path[0] === "periods");
+    const issueOf = (key: string) => parsed.error.issues.find((i) => i.path[0] === key)?.message;
+    const periodError = issueOf("periods");
+    const campsiteError = issueOf("campsites");
     return {
-      fieldErrors: { ...fieldErrors, periods: periodError ? [periodError.message] : undefined },
+      fieldErrors: {
+        ...fieldErrors,
+        periods: periodError ? [periodError] : undefined,
+        campsites: campsiteError ? [campsiteError] : undefined,
+      },
       values,
     };
   }
@@ -79,6 +90,7 @@ export async function createQuest(
     p_start_date: fixed ? q.startDate || null : null,
     p_end_date: fixed ? q.endDate || q.startDate || null : null,
     p_periods: fixed ? [] : q.periods,
+    p_campsites: q.campsites,
   });
   if (error || !questId) {
     return { error: "クエストを貼り出せませんでした。もう一度お試しください。", values };
@@ -145,88 +157,59 @@ export async function clearQuest(questId: string): Promise<ActionResult> {
 }
 
 // ---------------------------------------------------------------------
-// 日程の回答（受注した人だけ。RLS でも制限している）
+// 回答（日程と キャンプ場）をまとめて送信する。受注した本人だけ（DB の関数でも確認している）
 // ---------------------------------------------------------------------
 
-/** 自分の回答を保存する。answer が null なら回答を取り消す */
-export async function setDateAnswer(
+export type DateAnswerInput = { candidate_id: string; answer: DateAnswer; ng_dates: string[] };
+
+/** dates が null なら日程の回答は変えない。campsiteId が null ならキャンプ場の投票を取り消す */
+export async function submitAnswers(
   questId: string,
-  candidateId: string,
-  answer: DateAnswer | null,
+  dates: DateAnswerInput[] | null,
+  campsiteId: string | null,
 ): Promise<ActionResult> {
-  const user = await getCurrentUser();
-  if (!isUuid(questId, candidateId)) return fail("候補が見つかりません");
-  if (answer !== null && !dateAnswerSchema.safeParse(answer).success) {
-    return fail("回答が正しくありません");
+  await getCurrentUser();
+  if (!isUuid(questId) || (campsiteId !== null && !isUuid(campsiteId))) {
+    return fail("クエストが見つかりません");
   }
+  const parsedDates = dates === null ? null : z.array(dateAnswerItemSchema).max(4).safeParse(dates);
+  if (parsedDates && !parsedDates.success) return fail("回答の形式が正しくありません");
 
   const supabase = await createClient();
-  const { error } =
-    answer === null
-      ? await supabase
-          .from("date_responses")
-          .delete()
-          .eq("candidate_id", candidateId)
-          .eq("user_id", user.id)
-      : await supabase
-          .from("date_responses")
-          .upsert(
-            { candidate_id: candidateId, user_id: user.id, answer },
-            { onConflict: "candidate_id,user_id" },
-          );
-  if (error) return fail("回答を保存できませんでした");
+  const { error } = await supabase.rpc("submit_quest_answers", {
+    p_quest_id: questId,
+    p_dates: parsedDates ? parsedDates.data : null,
+    p_campsite_id: campsiteId,
+  });
+  if (error) return fail(rpcErrorMessage(error.message, "回答を送信できませんでした"));
 
   refreshQuest(questId);
   return { ok: true };
 }
 
 // ---------------------------------------------------------------------
-// 日程候補の編集（依頼主のみ。RLS でも制限している）
+// 日程の候補（期間）の編集と日程の決定（依頼主のみ。RLS と DB の関数でも制限している）
 // ---------------------------------------------------------------------
 
-export async function addPeriodCandidate(questId: string, label: string): Promise<ActionResult> {
+export async function addPeriodCandidate(
+  questId: string,
+  period: { label: string; start_date: string; end_date: string },
+): Promise<ActionResult> {
   await getCurrentUser();
   if (!isUuid(questId)) return fail("クエストが見つかりません");
-  const parsed = candidateLabelSchema.safeParse(label);
+  const parsed = datedPeriodSchema.safeParse(period);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "入力を確認してください");
 
   const supabase = await createClient();
   const { error } = await supabase.from("date_candidates").insert({
     quest_id: questId,
     step: 1,
-    label: parsed.data,
+    label: parsed.data.label,
+    start_date: parsed.data.start_date,
+    end_date: parsed.data.end_date,
     sort_order: 1000,
   });
-  if (error) return fail("候補を追加できませんでした");
-
-  refreshQuest(questId);
-  return { ok: true };
-}
-
-export async function addDateCandidate(
-  questId: string,
-  parentId: string | null,
-  startDate: string,
-  endDate: string | null,
-): Promise<ActionResult> {
-  await getCurrentUser();
-  if (!isUuid(questId) || (parentId !== null && !isUuid(parentId))) {
-    return fail("クエストが見つかりません");
-  }
-  const parsed = dateCandidateSchema.safeParse({ start_date: startDate, end_date: endDate });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "日付を確認してください");
-
-  const { start_date, end_date } = parsed.data;
-  const supabase = await createClient();
-  const { error } = await supabase.from("date_candidates").insert({
-    quest_id: questId,
-    step: 2,
-    parent_id: parentId,
-    label: formatRange(start_date, end_date),
-    start_date,
-    end_date: end_date ?? start_date,
-  });
-  if (error) return fail("候補を追加できませんでした");
+  if (error) return fail(rpcErrorMessage(error.message, "候補を追加できませんでした"));
 
   refreshQuest(questId);
   return { ok: true };
@@ -249,42 +232,23 @@ export async function deleteCandidate(questId: string, candidateId: string): Pro
   return { ok: true };
 }
 
-// ---------------------------------------------------------------------
-// 日程の段階を進める・決める（依頼主のみ。DB の関数でも確認している）
-// ---------------------------------------------------------------------
-
-export async function selectPeriod(questId: string, candidateId: string): Promise<ActionResult> {
-  await getCurrentUser();
-  if (!isUuid(questId, candidateId)) return fail("候補が見つかりません");
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("select_schedule_period", {
-    p_quest_id: questId,
-    p_candidate_id: candidateId,
-  });
-  if (error) return fail("STEP 2 に進めませんでした");
-  refreshQuest(questId);
-  return { ok: true };
-}
-
-export async function backToPeriodStep(questId: string): Promise<ActionResult> {
+export async function decideScheduleDates(
+  questId: string,
+  startDate: string,
+  endDate: string,
+): Promise<ActionResult> {
   await getCurrentUser();
   if (!isUuid(questId)) return fail("クエストが見つかりません");
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("back_to_period_step", { p_quest_id: questId });
-  if (error) return fail("STEP 1 に戻せませんでした");
-  refreshQuest(questId);
-  return { ok: true };
-}
+  const parsed = dateCandidateSchema.safeParse({ start_date: startDate, end_date: endDate });
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "日付を確認してください");
 
-export async function decideSchedule(questId: string, candidateId: string): Promise<ActionResult> {
-  await getCurrentUser();
-  if (!isUuid(questId, candidateId)) return fail("候補が見つかりません");
   const supabase = await createClient();
-  const { error } = await supabase.rpc("decide_schedule", {
+  const { error } = await supabase.rpc("decide_schedule_dates", {
     p_quest_id: questId,
-    p_candidate_id: candidateId,
+    p_start_date: parsed.data.start_date,
+    p_end_date: parsed.data.end_date ?? parsed.data.start_date,
   });
-  if (error) return fail("日程を決定できませんでした");
+  if (error) return fail(rpcErrorMessage(error.message, "日程を決定できませんでした"));
   refreshQuest(questId);
   revalidatePath("/home");
   return { ok: true };
@@ -298,5 +262,67 @@ export async function reopenSchedule(questId: string): Promise<ActionResult> {
   if (error) return fail("日程の決定を取り消せませんでした");
   refreshQuest(questId);
   revalidatePath("/home");
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------
+// キャンプ場アンケート（候補の編集と決定は依頼主のみ）
+// ---------------------------------------------------------------------
+
+export async function addCampsiteCandidate(
+  questId: string,
+  campsite: { name: string; url: string },
+): Promise<ActionResult> {
+  await getCurrentUser();
+  if (!isUuid(questId)) return fail("クエストが見つかりません");
+  const parsed = campsiteSchema.safeParse(campsite);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "入力を確認してください");
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("campsite_candidates").insert({
+    quest_id: questId,
+    name: parsed.data.name,
+    url: parsed.data.url,
+    sort_order: 1000,
+  });
+  if (error) return fail(rpcErrorMessage(error.message, "キャンプ場を追加できませんでした"));
+  refreshQuest(questId);
+  return { ok: true };
+}
+
+export async function deleteCampsiteCandidate(
+  questId: string,
+  candidateId: string,
+): Promise<ActionResult> {
+  await getCurrentUser();
+  if (!isUuid(questId, candidateId)) return fail("候補が見つかりません");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("campsite_candidates")
+    .delete()
+    .eq("id", candidateId)
+    .eq("quest_id", questId)
+    .select("id");
+  if (error || data.length === 0) return fail("キャンプ場を削除できませんでした");
+  refreshQuest(questId);
+  return { ok: true };
+}
+
+/** candidateId が null なら未定に戻す */
+export async function decideCampsite(
+  questId: string,
+  candidateId: string | null,
+): Promise<ActionResult> {
+  await getCurrentUser();
+  if (!isUuid(questId) || (candidateId !== null && !isUuid(candidateId))) {
+    return fail("候補が見つかりません");
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("decide_campsite", {
+    p_quest_id: questId,
+    p_candidate_id: candidateId,
+  });
+  if (error) return fail(rpcErrorMessage(error.message, "キャンプ場を決定できませんでした"));
+  refreshQuest(questId);
   return { ok: true };
 }

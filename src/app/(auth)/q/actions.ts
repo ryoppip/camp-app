@@ -31,10 +31,15 @@ async function destination(questId: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("quests")
-    .select("schedule_mode, status")
+    .select(
+      "schedule_mode, status, campsite_candidate_id, campsite_candidates!campsite_candidates_quest_id_fkey ( id )",
+    )
     .eq("id", questId)
     .maybeSingle();
-  return data?.schedule_mode === "poll" && data.status === "planning"
+  const polling = data?.schedule_mode === "poll" && data.status === "planning";
+  const campsitePoll =
+    Boolean(data) && !data?.campsite_candidate_id && (data?.campsite_candidates.length ?? 0) > 0;
+  return polling || campsitePoll
     ? `/quests/${questId}/schedule?joined=1`
     : `/quests/${questId}?joined=1`;
 }

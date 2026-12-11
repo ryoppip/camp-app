@@ -13,7 +13,14 @@ import { ShareNudge } from "@/components/quest/share-nudge";
 import { TallyBar } from "@/components/quest/tally-bar";
 import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/auth";
-import { getQuest, getSchedule, type QuestDetail } from "@/lib/data/quests";
+import {
+  getCampsitePoll,
+  getQuest,
+  getSchedule,
+  type CampsiteCandidate,
+  type CampsiteVote,
+  type QuestDetail,
+} from "@/lib/data/quests";
 import { QUEST_STAGES, recruitLabel } from "@/lib/quest";
 import { formatDecided, formatNights, formatRange } from "@/lib/schedule";
 import { buildScheduleView, type ScheduleView } from "@/lib/schedule-view";
@@ -39,7 +46,11 @@ async function QuestContent({ params, searchParams }: Props) {
   if (!quest) notFound();
 
   const poll = quest.scheduleMode === "poll";
-  const view = poll ? buildScheduleView(quest, await getSchedule(quest.id)) : null;
+  const [schedule, campsites] = await Promise.all([
+    poll ? getSchedule(quest.id) : null,
+    getCampsitePoll(quest.id),
+  ]);
+  const view = schedule ? buildScheduleView(quest, schedule) : null;
   const schedulePath = `/quests/${quest.id}/schedule`;
 
   return (
@@ -64,7 +75,7 @@ async function QuestContent({ params, searchParams }: Props) {
       {/* パソコンでは 左：依頼書と日程 / 右：参加者と依頼主メニュー */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10">
         <div>
-          <QuestSheet quest={quest} />
+          <QuestSheet quest={quest} campsites={campsites} />
 
           <div className="mt-5">
             <AcceptArea quest={quest} isGuest={user.isGuest} />
@@ -84,11 +95,7 @@ async function QuestContent({ params, searchParams }: Props) {
 
           {view && quest.status === "planning" && view.candidates.length > 0 && (
             <Section
-              title={
-                view.step === 1
-                  ? "日程調整（STEP 1：期間）"
-                  : `日程調整（STEP 2：${view.selectedPeriod?.label ?? "日付"}）`
-              }
+              title="日程調整"
               action={<SectionLink href={schedulePath}>すべて見る</SectionLink>}
             >
               <TopCandidates view={view} />
@@ -153,7 +160,49 @@ function SectionLink({ href, children }: { href: string; children: ReactNode }) 
 }
 
 /** 依頼書の本体 */
-function QuestSheet({ quest }: { quest: QuestDetail }) {
+/** 依頼書の「場所」：決まったキャンプ場か、アンケートの状況 */
+function CampsiteSummary({
+  quest,
+  campsites,
+}: {
+  quest: QuestDetail;
+  campsites: { candidates: CampsiteCandidate[]; votes: CampsiteVote[] };
+}) {
+  const decided = campsites.candidates.find((c) => c.id === quest.campsiteCandidateId);
+  if (decided) {
+    return decided.url ? (
+      <a
+        href={decided.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-forest underline underline-offset-4"
+      >
+        {decided.name}
+      </a>
+    ) : (
+      <span className="text-ink">{decided.name}</span>
+    );
+  }
+  if (campsites.candidates.length > 0) {
+    return (
+      <Link
+        href={`/quests/${quest.id}/schedule`}
+        className="text-forest underline underline-offset-4"
+      >
+        アンケート中（{campsites.candidates.map((c) => c.name).join("・")}）
+      </Link>
+    );
+  }
+  return <span className="text-muted-foreground">キャンプ場はこれから</span>;
+}
+
+function QuestSheet({
+  quest,
+  campsites,
+}: {
+  quest: QuestDetail;
+  campsites: { candidates: CampsiteCandidate[]; votes: CampsiteVote[] };
+}) {
   const when = quest.startDate
     ? `${formatRange(quest.startDate, quest.endDate)}（${formatNights(quest.startDate, quest.endDate)}）`
     : "受注した人で日程調整";
@@ -175,7 +224,9 @@ function QuestSheet({ quest }: { quest: QuestDetail }) {
         <dt className="text-xs leading-5 text-muted-foreground">時期</dt>
         <dd className="text-ink">{when}</dd>
         <dt className="text-xs leading-5 text-muted-foreground">場所</dt>
-        <dd className="text-muted-foreground">キャンプ場はこれから</dd>
+        <dd>
+          <CampsiteSummary quest={quest} campsites={campsites} />
+        </dd>
         <dt className="text-xs leading-5 text-muted-foreground">定員</dt>
         <dd className="text-ink">{quest.capacity ? `${quest.capacity}人まで` : "制限なし"}</dd>
       </dl>
@@ -332,11 +383,11 @@ function NextAction({
     body = `${view.myUnansweredCount}件の候補にまだ回答していません。`;
     urgent = true;
   } else if (quest.isLeader) {
-    title = view.step === 1 ? "期間を絞り込みましょう" : "日程を決めましょう";
+    title = "日程を決めましょう";
     body =
       view.unansweredMembers.length > 0
         ? `まだ回答していない人が${view.unansweredMembers.length}人います。`
-        : `全員の回答がそろいました。${view.step === 1 ? "期間を選んで STEP 2 へ進みましょう。" : "日程を決定しましょう。"}`;
+        : "全員の回答がそろいました。日ごとの集計を見て、日程を決定しましょう。";
   } else {
     title = "回答ありがとうございます";
     body =
@@ -385,7 +436,7 @@ function TopCandidates({ view }: { view: ScheduleView }) {
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-sm font-medium text-ink">
               {c.label}
-              {c.step === 1 && c.startDate && (
+              {c.startDate && (
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
                   {formatRange(c.startDate, c.endDate)}
                 </span>

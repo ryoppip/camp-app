@@ -60,11 +60,7 @@ export function formatDecided(start: string, end: string | null): string {
   if (!end || end === start) return head;
   const e = parseYmd(end);
   const tail =
-    e.y !== s.y
-      ? `${e.y}年${e.m}月${e.d}日`
-      : e.m !== s.m
-        ? `${e.m}月${e.d}日`
-        : `${e.d}日`;
+    e.y !== s.y ? `${e.y}年${e.m}月${e.d}日` : e.m !== s.m ? `${e.m}月${e.d}日` : `${e.d}日`;
   return `${head}〜${tail}(${WEEKDAYS[weekdayOf(end)]})`;
 }
 
@@ -201,7 +197,147 @@ export const ANSWER_LABEL: Record<DateAnswer, { symbol: string; text: string }> 
 export function suggestQuestTitle(start: string | null, fallbackYear: number): string {
   if (!start) return `${fallbackYear} キャンプ`;
   const { y, m } = parseYmd(start);
-  const season = m >= 3 && m <= 5 ? "春" : m >= 6 && m <= 8 ? "夏" : m >= 9 && m <= 11 ? "秋" : "冬";
+  const season =
+    m >= 3 && m <= 5 ? "春" : m >= 6 && m <= 8 ? "夏" : m >= 9 && m <= 11 ? "秋" : "冬";
   // 1〜2月の冬は前年から続く冬とせず、その年の冬とする
   return `${y} ${season}キャンプ`;
 }
+
+// ---------------------------------------------------------------------
+// 期間の選択肢（「1月」「1月前半」「1月後半」）と、行けない日の集計
+// ---------------------------------------------------------------------
+
+/** 日程の候補（期間）は最大 4 つ */
+export const MAX_PERIODS = 4;
+
+/**
+ * 依頼主が選べる期間の選択肢。今日から months か月分の「◯月」「◯月前半」「◯月後半」。
+ * すでに始まっている期間は出さない（今月の「◯月」、16日以降なら今月の「前半」も）。
+ */
+export function periodOptions(today: YMD, months = 6): PeriodDraft[] {
+  const options: PeriodDraft[] = [];
+  let { y, m } = today;
+  for (let i = 0; i < months; i++) {
+    const last = daysInMonth(y, m);
+    const current = i === 0;
+    if (!current || today.d === 1) {
+      options.push({
+        label: `${m}月`,
+        start_date: toYmdString({ y, m, d: 1 }),
+        end_date: toYmdString({ y, m, d: last }),
+      });
+    }
+    if (!current || today.d <= 1) {
+      options.push({
+        label: `${m}月前半`,
+        start_date: toYmdString({ y, m, d: 1 }),
+        end_date: toYmdString({ y, m, d: 15 }),
+      });
+    }
+    if (!current || today.d <= 16) {
+      options.push({
+        label: `${m}月後半`,
+        start_date: toYmdString({ y, m, d: 16 }),
+        end_date: toYmdString({ y, m, d: last }),
+      });
+    }
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return options;
+}
+
+/** start〜end の日付を並べる */
+export function daysBetween(start: string, end: string | null): string[] {
+  const days: string[] = [];
+  const last = end ?? start;
+  for (let d = start; d <= last && days.length < 62; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
+/** 回答 1 件（候補・人・◎△×・行けない日） */
+export type DayResponse = {
+  candidateId: string;
+  userId: string;
+  answer: DateAnswer;
+  ngDates: string[];
+};
+
+export type DayAvailability = {
+  date: string;
+  /** その日に行ける人（◎）／ 予定次第で行ける人（△）／ 行けない日に入れた人 */
+  yes: string[];
+  maybe: string[];
+  ng: string[];
+};
+
+/** 期間の中の日ごとに、行ける人を数える。× と未回答の人はどの日にも数えない */
+export function dayAvailability(
+  candidate: { id: string; startDate: string | null; endDate: string | null },
+  memberIds: string[],
+  responses: DayResponse[],
+): DayAvailability[] {
+  if (!candidate.startDate) return [];
+  const members = new Set(memberIds);
+  const mine = responses.filter((r) => r.candidateId === candidate.id && members.has(r.userId));
+  return daysBetween(candidate.startDate, candidate.endDate).map((date) => {
+    const day: DayAvailability = { date, yes: [], maybe: [], ng: [] };
+    for (const r of mine) {
+      if (r.answer === "no") continue;
+      if (r.ngDates.includes(date)) day.ng.push(r.userId);
+      else if (r.answer === "yes") day.yes.push(r.userId);
+      else day.maybe.push(r.userId);
+    }
+    return day;
+  });
+}
+
+/**
+ * start〜end の全日程に行ける人。どの日も、その日を含む期間に ◎ か △ で答え、
+ * 行けない日に入れていない人を数える（△ が 1 日でもあれば maybe）。
+ */
+export function rangeAvailability(
+  start: string,
+  end: string,
+  candidates: { id: string; startDate: string | null; endDate: string | null }[],
+  memberIds: string[],
+  responses: DayResponse[],
+): { yes: string[]; maybe: string[] } {
+  const days = daysBetween(start, end);
+  const yes: string[] = [];
+  const maybe: string[] = [];
+  for (const userId of memberIds) {
+    let level: "yes" | "maybe" | null = "yes";
+    for (const day of days) {
+      const ok = responses.find((r) => {
+        if (r.userId !== userId || r.answer === "no" || r.ngDates.includes(day)) return false;
+        const c = candidates.find((c) => c.id === r.candidateId);
+        return Boolean(c?.startDate && c.startDate <= day && day <= (c.endDate ?? c.startDate));
+      });
+      if (!ok) {
+        level = null;
+        break;
+      }
+      if (ok.answer === "maybe") level = "maybe";
+    }
+    if (level === "yes") yes.push(userId);
+    else if (level === "maybe") maybe.push(userId);
+  }
+  return { yes, maybe };
+}
+
+/** カレンダー表示用：日付を週ごと（日曜始まり）に並べる。期間外は null */
+export function calendarWeeks(days: string[]): (string | null)[][] {
+  if (days.length === 0) return [];
+  const cells: (string | null)[] = Array(weekdayOf(days[0])).fill(null);
+  cells.push(...days);
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+export { WEEKDAYS };
