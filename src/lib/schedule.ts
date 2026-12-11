@@ -207,8 +207,11 @@ export function suggestQuestTitle(start: string | null, fallbackYear: number): s
 // 行けない日の集計
 // ---------------------------------------------------------------------
 
-/** 日程の候補（期間）は最大 4 つ */
-export const MAX_PERIODS = 4;
+/** 日程の候補（期間）は最大 5 つ（ボタンで選ぶ 4 つ＋自由に書く 1 つ） */
+export const MAX_PERIODS = 5;
+
+/** 貼り出すとき、ボタンで選べる候補の数 */
+export const PRESET_PERIODS = 4;
 
 /** start〜end の日付を並べる */
 export function daysBetween(start: string, end: string | null): string[] {

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { ScheduleMode } from "@/lib/quest";
-import { MAX_PERIODS, type PeriodDraft, type YMD } from "@/lib/schedule";
+import { PRESET_PERIODS, type PeriodDraft, type YMD } from "@/lib/schedule";
 import type { FormState } from "@/lib/validators";
 import { createQuest } from "@/app/(app)/quests/actions";
 
@@ -154,9 +154,11 @@ export function CreateQuestForm({
 
       {/* 日程を決めて募集に切り替えても、書いた候補が消えないように隠すだけにする */}
       <fieldset className={cn("flex flex-col gap-3", mode === "fixed" && "hidden")}>
-        <legend className="text-sm font-medium text-ink">日程の候補（{MAX_PERIODS}つの枠）</legend>
+        <legend className="text-sm font-medium text-ink">日程の候補</legend>
         <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
-          4つの枠に、候補を自由に書いてください（空欄の枠は使いません）。「2月後半」「3月上旬」のように書くと日付が自動で付き、受注した人はその中の行けない日も答えられます。
+          行けそうな時期を、ボタンから{PRESET_PERIODS}
+          つまで選んでください（1つ以上）。受注した人は、それぞれの時期に行けるかと、その中の行けない日を答えます。GW
+          などは「5つ目の候補」に自由に書けます。
         </p>
         <PeriodSlots today={today} onChange={setPeriods} />
         {state.fieldErrors?.periods?.[0] && (

@@ -159,7 +159,7 @@ export const questSchema = z
       ),
     startDate: ymd.or(z.literal("")).optional(),
     endDate: ymd.or(z.literal("")).optional(),
-    periods: z.array(datedPeriodSchema).max(4, "日程の候補は4つまでです"),
+    periods: z.array(datedPeriodSchema).max(5, "日程の候補は5つまでです"),
     campsites: z.array(campsiteSchema).max(5, "キャンプ場の候補は5つまでです"),
   })
   .superRefine((q, ctx) => {

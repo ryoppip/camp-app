@@ -549,7 +549,7 @@ async function LeaderTools({
         <div>
           <h3 className="text-sm font-medium text-ink">日程の候補を追加する</h3>
           <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
-            候補は4つまで。「2月後半」のように書くと日付が自動で付きます。
+            候補は5つまで。「2月後半」のように書くと日付が自動で付きます。
           </p>
           <AddPeriodForm questId={quest.id} today={today} count={view.candidates.length} />
         </div>

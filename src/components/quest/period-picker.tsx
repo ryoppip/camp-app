@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,9 +10,12 @@ import {
   datesFromLabel,
   formatRange,
   MAX_PERIODS,
+  PRESET_PERIODS,
+  toYmdString,
   type PeriodDraft,
   type YMD,
 } from "@/lib/schedule";
+import { cn } from "@/lib/utils";
 import { addPeriodCandidate } from "@/app/(app)/quests/actions";
 
 const inputClass = "h-11 bg-card px-3 text-base placeholder:text-muted-foreground/55";
@@ -168,26 +171,47 @@ export function AddPeriodForm({
   );
 }
 
-type Slot = { label: string; start: string; end: string; showDates: boolean };
+/** 月ごとの選択肢（今月から 12 か月）。label は datesFromLabel で日付になる形 */
+type MonthOption = { label: string; part: string; start: string; end: string };
+type MonthRow = { y: number; m: number; options: MonthOption[] };
 
-const EMPTY_SLOT: Slot = { label: "", start: "", end: "", showDates: false };
-
-/** 枠の入力から候補を作る（空欄の枠は除く） */
-export function slotsToPeriods(slots: Slot[], today: YMD): PeriodDraft[] {
-  return slots
-    .filter((s) => s.label.trim())
-    .map((s) => {
-      const auto = datesFromLabel(s.label, today);
-      const dates = auto ?? (s.start ? { start_date: s.start, end_date: s.end || s.start } : null);
-      return {
-        label: s.label.trim(),
-        start_date: dates?.start_date ?? null,
-        end_date: dates?.end_date ?? null,
-      };
+function monthRows(today: YMD): MonthRow[] {
+  const todayStr = toYmdString(today);
+  return Array.from({ length: 12 }, (_, i) => {
+    const m = ((today.m - 1 + i) % 12) + 1;
+    const options = (
+      [
+        [`${m}月`, "まるごと"],
+        [`${m}月前半`, "前半"],
+        [`${m}月後半`, "後半"],
+      ] as const
+    ).flatMap(([label, part]) => {
+      const dates = datesFromLabel(label, today);
+      if (!dates) return [];
+      return [{ label, part, start: dates.start_date, end: dates.end_date }];
     });
+    const y = Number(options[0].start.slice(0, 4));
+    // 終わってしまった期間（今月の前半など）は選べない
+    return { y, m, options: options.filter((o) => o.end >= todayStr) };
+  });
 }
 
-/** 日程の候補の 4 つの枠。それぞれ自由に書く（空欄の枠は使わない） */
+type FreeSlot = { label: string; start: string; end: string; showDates: boolean };
+
+const EMPTY_FREE: FreeSlot = { label: "", start: "", end: "", showDates: false };
+
+function freeToPeriod(s: FreeSlot, today: YMD): PeriodDraft | null {
+  const label = s.label.trim();
+  if (!label) return null;
+  const auto = datesFromLabel(label, today);
+  const dates = auto ?? (s.start ? { start_date: s.start, end_date: s.end || s.start } : null);
+  return { label, start_date: dates?.start_date ?? null, end_date: dates?.end_date ?? null };
+}
+
+/**
+ * 日程の候補：4 つの枠は「○月」「○月前半」「○月後半」のボタンから選ぶ。
+ * 5 つ目は任意で、自由に書ける（GW など）。
+ */
 export function PeriodSlots({
   today,
   onChange,
@@ -195,89 +219,223 @@ export function PeriodSlots({
   today: YMD;
   onChange: (periods: PeriodDraft[]) => void;
 }) {
-  const [slots, setSlots] = useState<Slot[]>(() =>
-    Array.from({ length: MAX_PERIODS }, () => ({ ...EMPTY_SLOT })),
-  );
+  const rows = monthRows(today);
+  const [picked, setPicked] = useState<MonthOption[]>([]);
+  const [free, setFree] = useState<FreeSlot | null>(null);
 
-  const update = (i: number, patch: Partial<Slot>) => {
-    const next = slots.map((s, j) => (j === i ? { ...s, ...patch } : s));
-    setSlots(next);
-    onChange(slotsToPeriods(next, today));
+  const emit = (nextPicked: MonthOption[], nextFree: FreeSlot | null) => {
+    const periods: PeriodDraft[] = nextPicked.map((o) => ({
+      label: o.label,
+      start_date: o.start,
+      end_date: o.end,
+    }));
+    const extra = nextFree ? freeToPeriod(nextFree, today) : null;
+    onChange(extra ? [...periods, extra] : periods);
   };
 
-  return (
-    <ol className="flex flex-col gap-3">
-      {slots.map((s, i) => {
-        const auto = datesFromLabel(s.label, today);
-        const id = `period-slot-${i + 1}`;
-        return (
-          <li key={i} className="rounded-xl border border-border bg-card p-3">
-            <div className="flex items-center gap-3">
-              <Label htmlFor={id} className="w-12 shrink-0 text-xs text-muted-foreground">
-                候補{i + 1}
-              </Label>
-              <Input
-                id={id}
-                value={s.label}
-                onChange={(e) => update(i, { label: e.target.value })}
-                placeholder={["例：1月後半", "例：2月", "例：GW", "例：3月の3連休"][i]}
-                maxLength={40}
-                className={`flex-1 ${inputClass}`}
-              />
-            </div>
-            {s.label.trim() && (
-              <div className="mt-2 pl-15">
-                {auto ? (
-                  <p className="text-xs text-forest">
-                    {formatRange(auto.start_date, auto.end_date)}
-                  </p>
-                ) : s.showDates ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="flex flex-col gap-1">
-                      <Label htmlFor={`${id}-start`} className="text-xs text-muted-foreground">
-                        初日
-                      </Label>
-                      <Input
-                        id={`${id}-start`}
-                        type="date"
-                        value={s.start}
-                        onChange={(e) =>
-                          update(i, {
-                            start: e.target.value,
-                            end: !s.end || e.target.value > s.end ? e.target.value : s.end,
-                          })
-                        }
-                        className={inputClass}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <Label htmlFor={`${id}-end`} className="text-xs text-muted-foreground">
-                        最終日
-                      </Label>
-                      <Input
-                        id={`${id}-end`}
-                        type="date"
-                        value={s.end}
-                        min={s.start || undefined}
-                        onChange={(e) => update(i, { end: e.target.value })}
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => update(i, { showDates: true })}
-                    className="text-xs text-forest underline underline-offset-4"
-                  >
-                    日付も指定する（任意。指定すると行けない日を選んでもらえます）
-                  </button>
-                )}
-              </div>
-            )}
-          </li>
+  const toggle = (o: MonthOption) => {
+    const selected = picked.some((p) => p.label === o.label);
+    if (!selected && picked.length >= PRESET_PERIODS) return;
+    const next = selected
+      ? picked.filter((p) => p.label !== o.label)
+      : [...picked, o].sort((a, b) =>
+          a.start === b.start ? a.end.localeCompare(b.end) : a.start.localeCompare(b.start),
         );
-      })}
-    </ol>
+    setPicked(next);
+    emit(next, free);
+  };
+
+  const updateFree = (next: FreeSlot | null) => {
+    setFree(next);
+    emit(picked, next);
+  };
+
+  const full = picked.length >= PRESET_PERIODS;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* 選んだ候補（4 つの枠） */}
+      <ol className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
+        {Array.from({ length: PRESET_PERIODS }, (_, i) => {
+          const o = picked[i];
+          return (
+            <li key={i} className="flex min-h-12 items-center gap-3 py-1.5 pr-1.5 pl-4">
+              <span className="w-11 shrink-0 text-xs text-muted-foreground">候補{i + 1}</span>
+              {o ? (
+                <>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-ink">{o.label}</p>
+                    <p className="text-xs text-forest">{formatRange(o.start, o.end)}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`${o.label}を候補から外す`}
+                    onClick={() => toggle(o)}
+                  >
+                    <X aria-hidden />
+                  </Button>
+                </>
+              ) : (
+                <span className="text-sm text-muted-foreground/60">下のボタンから選ぶ</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+
+      {/* 月のボタン */}
+      <div className="flex flex-col gap-1.5">
+        <p className="text-xs text-muted-foreground">
+          {full
+            ? `${PRESET_PERIODS}つ選びました。変えるときは、選んだボタンをもう一度押すか × で外してください。`
+            : `あと${PRESET_PERIODS - picked.length}つ選べます`}
+        </p>
+        {rows.map((row, i) => (
+          <div key={`${row.y}-${row.m}`}>
+            {(i === 0 || row.m === 1) && (
+              <p className="mt-1 mb-1 text-xs font-medium text-muted-foreground">{row.y}年</p>
+            )}
+            <div className="flex items-center gap-2">
+              <span className="w-9 shrink-0 text-right text-sm font-medium text-ink">
+                {row.m}月
+              </span>
+              <div className="grid flex-1 grid-cols-3 gap-1.5">
+                {(["まるごと", "前半", "後半"] as const).map((part) => {
+                  const o = row.options.find((x) => x.part === part);
+                  if (!o) return <span key={part} aria-hidden />;
+                  const selected = picked.some((p) => p.label === o.label);
+                  return (
+                    <button
+                      key={part}
+                      type="button"
+                      aria-pressed={selected}
+                      aria-label={o.label}
+                      disabled={!selected && full}
+                      onClick={() => toggle(o)}
+                      className={cn(
+                        "h-10 rounded-lg border text-sm transition-colors",
+                        selected
+                          ? "border-forest bg-forest font-medium text-white"
+                          : "border-border bg-card text-ink hover:bg-forest-soft",
+                        !selected && full && "opacity-40",
+                      )}
+                    >
+                      {part}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* 5 つ目：自由に書く（任意） */}
+      {free ? (
+        <div className="rounded-xl border border-border bg-card p-3">
+          <div className="flex items-center gap-2">
+            <Label htmlFor="period-free" className="w-11 shrink-0 text-xs text-muted-foreground">
+              候補{PRESET_PERIODS + 1}
+            </Label>
+            <Input
+              id="period-free"
+              value={free.label}
+              onChange={(e) => updateFree({ ...free, label: e.target.value })}
+              placeholder="例：GW、3月の3連休"
+              maxLength={40}
+              className={`flex-1 ${inputClass}`}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="5つ目の候補をやめる"
+              onClick={() => updateFree(null)}
+            >
+              <X aria-hidden />
+            </Button>
+          </div>
+          {free.label.trim() && (
+            <FreeDates
+              slot={free}
+              today={today}
+              onChange={(patch) => updateFree({ ...free, ...patch })}
+            />
+          )}
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 self-start bg-card"
+          onClick={() => updateFree({ ...EMPTY_FREE })}
+        >
+          <Plus aria-hidden />
+          5つ目の候補を自由に書く（任意）
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function FreeDates({
+  slot,
+  today,
+  onChange,
+}: {
+  slot: FreeSlot;
+  today: YMD;
+  onChange: (patch: Partial<FreeSlot>) => void;
+}) {
+  const auto = datesFromLabel(slot.label, today);
+  return (
+    <div className="mt-2 pl-13">
+      {auto ? (
+        <p className="text-xs text-forest">{formatRange(auto.start_date, auto.end_date)}</p>
+      ) : slot.showDates ? (
+        <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="period-free-start" className="text-xs text-muted-foreground">
+              初日
+            </Label>
+            <Input
+              id="period-free-start"
+              type="date"
+              value={slot.start}
+              onChange={(e) =>
+                onChange({
+                  start: e.target.value,
+                  end: !slot.end || e.target.value > slot.end ? e.target.value : slot.end,
+                })
+              }
+              className={inputClass}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="period-free-end" className="text-xs text-muted-foreground">
+              最終日
+            </Label>
+            <Input
+              id="period-free-end"
+              type="date"
+              value={slot.end}
+              min={slot.start || undefined}
+              onChange={(e) => onChange({ end: e.target.value })}
+              className={inputClass}
+            />
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onChange({ showDates: true })}
+          className="text-left text-xs text-forest underline underline-offset-4"
+        >
+          日付も指定する（任意。指定すると行けない日を選んでもらえます）
+        </button>
+      )}
+    </div>
   );
 }
