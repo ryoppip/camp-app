@@ -5,7 +5,7 @@ import { PageHeading } from "@/components/app/page-heading";
 import { FormSkeleton } from "@/components/form/form-skeleton";
 import { getCurrentUser } from "@/lib/auth";
 import { getGuild } from "@/lib/data/guilds";
-import { halfMonthPeriods, MAX_PERIODS, suggestQuestTitle } from "@/lib/schedule";
+import { halfMonthPeriods, suggestQuestTitle } from "@/lib/schedule";
 import { todayInJapan } from "@/lib/today";
 import { CreateQuestForm } from "./create-quest-form";
 
@@ -30,7 +30,8 @@ async function NewQuestContent({ params }: Pick<Props, "params">) {
   if (!guild) notFound();
 
   const today = await todayInJapan();
-  const periods = halfMonthPeriods(today, MAX_PERIODS);
+  // クエスト名の例を作るために、いちばん近い期間を使う
+  const nearest = halfMonthPeriods(today, 1)[0];
 
   return (
     <>
@@ -43,8 +44,7 @@ async function NewQuestContent({ params }: Pick<Props, "params">) {
       <CreateQuestForm
         guildId={guild.id}
         today={today}
-        defaultPeriods={periods}
-        titlePlaceholder={`例：${suggestQuestTitle(periods[0]?.start_date ?? null, today.y)}`}
+        titlePlaceholder={`例：${suggestQuestTitle(nearest?.start_date ?? null, today.y)}`}
       />
     </>
   );

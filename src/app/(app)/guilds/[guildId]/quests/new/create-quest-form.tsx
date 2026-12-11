@@ -3,14 +3,14 @@
 import { useActionState, useState } from "react";
 import { CalendarCheck, CalendarSearch, MapPin, X } from "lucide-react";
 import { CampsiteInputs } from "@/components/quest/campsite-forms";
-import { PeriodInput } from "@/components/quest/period-picker";
+import { PeriodSlots } from "@/components/quest/period-picker";
 import { FormAlert, SubmitButton, TextAreaField, TextField } from "@/components/form/form-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { ScheduleMode } from "@/lib/quest";
-import { formatRange, MAX_PERIODS, type PeriodDraft, type YMD } from "@/lib/schedule";
+import { MAX_PERIODS, type PeriodDraft, type YMD } from "@/lib/schedule";
 import type { FormState } from "@/lib/validators";
 import { createQuest } from "@/app/(app)/quests/actions";
 
@@ -36,12 +36,10 @@ const MODES: { value: ScheduleMode; title: string; body: string; icon: typeof Ca
 export function CreateQuestForm({
   guildId,
   today,
-  defaultPeriods,
   titlePlaceholder,
 }: {
   guildId: string;
   today: YMD;
-  defaultPeriods: PeriodDraft[];
   titlePlaceholder: string;
 }) {
   const [state, formAction, pending] = useActionState(
@@ -51,20 +49,10 @@ export function CreateQuestForm({
   const [mode, setMode] = useState<ScheduleMode>(
     (state.values?.scheduleMode as ScheduleMode | undefined) ?? "poll",
   );
-  const [periods, setPeriods] = useState<PeriodDraft[]>(defaultPeriods);
+  const [periods, setPeriods] = useState<PeriodDraft[]>([]);
   const [campsites, setCampsites] = useState<{ name: string; url: string }[]>([]);
   const [startDate, setStartDate] = useState(state.values?.startDate ?? "");
   const [endDate, setEndDate] = useState(state.values?.endDate ?? "");
-
-  const addPeriod = (p: PeriodDraft) => {
-    if (periods.length >= MAX_PERIODS) return false;
-    if (periods.some((q) => q.label === p.label)) {
-      window.alert(`「${p.label}」はもう候補にあります`);
-      return false;
-    }
-    setPeriods([...periods, p]);
-    return true;
-  };
 
   return (
     <form action={formAction} className="flex flex-col gap-6" noValidate>
@@ -162,60 +150,20 @@ export function CreateQuestForm({
             </p>
           )}
         </fieldset>
-      ) : (
-        <fieldset className="flex flex-col gap-3">
-          <legend className="text-sm font-medium text-ink">
-            日程の候補（{MAX_PERIODS}つまで）
-          </legend>
-          <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
-            受注した人は、候補ごとに ◎△×
-            と、日付のある候補ではその中の行けない日を答えます。いらない候補は ×
-            で外し、下から自由に追加できます。
-          </p>
+      ) : null}
 
-          {periods.length > 0 ? (
-            <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
-              {periods.map((p, i) => (
-                <li key={`${p.label}-${i}`} className="flex items-center gap-3 py-2 pr-2 pl-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-ink">{p.label}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {p.start_date
-                        ? formatRange(p.start_date, p.end_date)
-                        : "日付なし（◎△× だけ）"}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`${p.label}を候補から外す`}
-                    onClick={() => setPeriods(periods.filter((_, j) => j !== i))}
-                  >
-                    <X aria-hidden />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="rounded-xl border border-dashed border-border px-4 py-4 text-center text-sm text-muted-foreground">
-              候補がありません。下から追加してください。
-            </p>
-          )}
-
-          {periods.length < MAX_PERIODS ? (
-            <PeriodInput today={today} onAdd={addPeriod} />
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              候補は{MAX_PERIODS}つまでです。追加するには、どれかを × で外してください。
-            </p>
-          )}
-          {state.fieldErrors?.periods?.[0] && (
-            <p className="text-xs text-destructive">{state.fieldErrors.periods[0]}</p>
-          )}
-          <input type="hidden" name="periods" value={JSON.stringify(periods)} />
-        </fieldset>
-      )}
+      {/* 日程を決めて募集に切り替えても、書いた候補が消えないように隠すだけにする */}
+      <fieldset className={cn("flex flex-col gap-3", mode === "fixed" && "hidden")}>
+        <legend className="text-sm font-medium text-ink">日程の候補（{MAX_PERIODS}つの枠）</legend>
+        <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
+          4つの枠に、候補を自由に書いてください（空欄の枠は使いません）。「2月後半」「3月上旬」のように書くと日付が自動で付き、受注した人はその中の行けない日も答えられます。
+        </p>
+        <PeriodSlots today={today} onChange={setPeriods} />
+        {state.fieldErrors?.periods?.[0] && (
+          <p className="text-xs text-destructive">{state.fieldErrors.periods[0]}</p>
+        )}
+        <input type="hidden" name="periods" value={JSON.stringify(periods)} />
+      </fieldset>
 
       <fieldset className="flex flex-col gap-3">
         <legend className="text-sm font-medium text-ink">
