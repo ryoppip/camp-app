@@ -9,6 +9,7 @@ import { ActionButton } from "@/components/quest/action-button";
 import { QuestHeader, RecruitStamp } from "@/components/quest/quest-header";
 import { QuestSkeleton } from "@/components/quest/quest-skeleton";
 import { GuestNotice } from "@/components/quest/guest-notice";
+import { DecidedShare } from "@/components/quest/decided-share";
 import { ShareNudge } from "@/components/quest/share-nudge";
 import { TallyBar } from "@/components/quest/tally-bar";
 import { cn } from "@/lib/utils";
@@ -88,7 +89,12 @@ async function QuestContent({ params, searchParams }: Props) {
           )}
 
           {quest.startDate && quest.status !== "planning" ? (
-            <DecidedBanner quest={quest} href={schedulePath} />
+            <>
+              <DecidedBanner quest={quest} href={schedulePath} />
+              {quest.me && quest.status === "scheduled" && (
+                <DecidedShare quest={quest} campsites={campsites} />
+              )}
+            </>
           ) : (
             view && <NextAction quest={quest} view={view} href={schedulePath} />
           )}

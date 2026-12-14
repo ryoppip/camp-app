@@ -9,6 +9,7 @@ import { AnswerForm } from "@/components/quest/answer-form";
 import { AvailabilityCalendar } from "@/components/quest/availability-calendar";
 import { AddCampsiteForm } from "@/components/quest/campsite-forms";
 import { DecideDatesForm } from "@/components/quest/decide-dates-form";
+import { DecidedShare } from "@/components/quest/decided-share";
 import { GuestNotice } from "@/components/quest/guest-notice";
 import { AddPeriodForm } from "@/components/quest/period-picker";
 import { QuestHeader } from "@/components/quest/quest-header";
@@ -91,7 +92,7 @@ async function ScheduleContent({ params, searchParams }: Props) {
         </div>
       )}
 
-      {!polling && <DecidedCard quest={quest} isGuest={user.isGuest} />}
+      {!polling && <DecidedCard quest={quest} isGuest={user.isGuest} campsites={campsites} />}
 
       {hasQuestions && (
         <Section
@@ -288,7 +289,7 @@ function CandidateResults({ quest, view }: { quest: QuestDetail; view: ScheduleV
 
             {c.startDate && tally.yes.length + tally.maybe.length > 0 && (
               <div className="mt-4 border-t border-border pt-3">
-                <p className="mb-2 text-xs font-medium text-muted-foreground">日ごとに行ける人</p>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">日ごとの集計</p>
                 <AvailabilityCalendar
                   label={c.label}
                   days={dayAvailability(c, memberIds, view.responses)}
@@ -568,7 +569,15 @@ async function LeaderTools({
   );
 }
 
-function DecidedCard({ quest, isGuest }: { quest: QuestDetail; isGuest: boolean }) {
+function DecidedCard({
+  quest,
+  isGuest,
+  campsites,
+}: {
+  quest: QuestDetail;
+  isGuest: boolean;
+  campsites: CampsitePoll;
+}) {
   if (!quest.startDate) return null;
   const fixed = quest.scheduleMode === "fixed";
   return (
@@ -584,6 +593,9 @@ function DecidedCard({ quest, isGuest }: { quest: QuestDetail; isGuest: boolean 
           {formatNights(quest.startDate, quest.endDate)}・参加 {quest.members.length}人
         </p>
       </div>
+      {quest.me && quest.status === "scheduled" && (
+        <DecidedShare quest={quest} campsites={campsites} />
+      )}
       {!quest.me && quest.status !== "cleared" && !isGuest && <AcceptPrompt quest={quest} />}
       {quest.isLeader && !fixed && quest.status !== "cleared" && (
         <ActionButton

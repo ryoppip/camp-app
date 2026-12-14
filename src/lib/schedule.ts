@@ -235,6 +235,8 @@ export type DayAvailability = {
   yes: string[];
   maybe: string[];
   ng: string[];
+  /** この期間に × と答えた人（どの日も行けない） */
+  no: string[];
 };
 
 /** 期間の中の日ごとに、行ける人を数える。× と未回答の人はどの日にも数えない */
@@ -247,9 +249,12 @@ export function dayAvailability(
   const members = new Set(memberIds);
   const mine = responses.filter((r) => r.candidateId === candidate.id && members.has(r.userId));
   return daysBetween(candidate.startDate, candidate.endDate).map((date) => {
-    const day: DayAvailability = { date, yes: [], maybe: [], ng: [] };
+    const day: DayAvailability = { date, yes: [], maybe: [], ng: [], no: [] };
     for (const r of mine) {
-      if (r.answer === "no") continue;
+      if (r.answer === "no") {
+        day.no.push(r.userId);
+        continue;
+      }
       if (r.ngDates.includes(date)) day.ng.push(r.userId);
       else if (r.answer === "yes") day.yes.push(r.userId);
       else day.maybe.push(r.userId);
@@ -313,7 +318,9 @@ export function datesFromLabel(
   label: string,
   today: YMD,
 ): { start_date: string; end_date: string } | null {
-  const text = label.trim().replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  const text = label
+    .trim()
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
   const match = /^(\d{1,2})月(前半|後半|上旬|中旬|下旬)?$/.exec(text);
   if (!match) return null;
   const m = Number(match[1]);
@@ -330,4 +337,63 @@ export function datesFromLabel(
     } as Record<string, [number, number]>
   )[match[2] ?? ""] ?? [1, last];
   return { start_date: toYmdString({ y, m, d: from }), end_date: toYmdString({ y, m, d: to }) };
+}
+
+// ---------------------------------------------------------------------
+// 日本の祝日（振替休日・国民の休日を含む。2020 年以降の決まり）
+// ---------------------------------------------------------------------
+
+const holidayCache = new Map<number, Set<string>>();
+
+/** その年の n 番目の月曜日 */
+function nthMonday(y: number, m: number, n: number): number {
+  const first = weekdayOf(toYmdString({ y, m, d: 1 }));
+  return 1 + ((8 - first) % 7) + (n - 1) * 7;
+}
+
+function holidaysOf(y: number): Set<string> {
+  const cached = holidayCache.get(y);
+  if (cached) return cached;
+  const base = Math.floor((y - 1980) / 4);
+  const spring = Math.floor(20.8431 + 0.242194 * (y - 1980) - base);
+  const autumn = Math.floor(23.2488 + 0.242194 * (y - 1980) - base);
+  const days: [number, number][] = [
+    [1, 1],
+    [1, nthMonday(y, 1, 2)],
+    [2, 11],
+    [2, 23],
+    [3, spring],
+    [4, 29],
+    [5, 3],
+    [5, 4],
+    [5, 5],
+    [7, nthMonday(y, 7, 3)],
+    [8, 11],
+    [9, nthMonday(y, 9, 3)],
+    [9, autumn],
+    [10, nthMonday(y, 10, 2)],
+    [11, 3],
+    [11, 23],
+  ];
+  const set = new Set(days.map(([m, d]) => toYmdString({ y, m, d })));
+  // 国民の休日：祝日にはさまれた平日
+  for (const day of [...set]) {
+    const next = addDays(day, 1);
+    if (!set.has(next) && set.has(addDays(day, 2)) && weekdayOf(next) !== 0) set.add(next);
+  }
+  // 振替休日：日曜の祝日の後の、最初の祝日でない日
+  for (const day of [...set].sort()) {
+    if (weekdayOf(day) !== 0) continue;
+    let d = addDays(day, 1);
+    while (set.has(d)) d = addDays(d, 1);
+    set.add(d);
+  }
+  holidayCache.set(y, set);
+  return set;
+}
+
+/** 土日・祝日なら true */
+export function isDayOff(date: string): boolean {
+  const w = weekdayOf(date);
+  return w === 0 || w === 6 || holidaysOf(parseYmd(date).y).has(date);
 }

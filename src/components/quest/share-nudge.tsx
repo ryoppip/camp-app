@@ -8,24 +8,38 @@ import { Button } from "@/components/ui/button";
  * LINE で仲間に知らせる・文面をコピーする。
  * - recruit: クエストを貼り出したことを知らせて受注を呼びかける
  * - answer : 日程調整の回答をお願いする
+ * - decided: 決まった日程・場所・参加者を知らせる
  */
 export function ShareNudge({
   kind,
   questTitle,
   path,
   names = [],
+  details = [],
 }: {
-  kind: "recruit" | "answer";
+  kind: "recruit" | "answer" | "decided";
   questTitle: string;
   /** 開いてほしいページのパス（クエストの招待リンク: /q/<クエストID>/<招待キー>） */
   path: string;
   /** answer のとき、まだ回答していない人 */
   names?: string[];
+  /** decided のとき、文面に入れる行（日程・場所・参加者） */
+  details?: string[];
 }) {
   const message = () => {
     const url = `${window.location.origin}${path}`;
     if (kind === "recruit") {
       return `キャンプのクエスト「${questTitle}」を貼り出しました！\n行ける人はリンクから参加してください（登録なしで、名前だけで参加できます）。\n${url}`;
+    }
+    if (kind === "decided") {
+      return [
+        `クエスト「${questTitle}」の日程が決まりました！`,
+        "",
+        ...details,
+        "",
+        "くわしくはこちら",
+        url,
+      ].join("\n");
     }
     const who = names.length > 0 ? `\n（まだの人：${names.join("、")}）` : "";
     return `クエスト「${questTitle}」の日程調整の回答をお願いします！${who}\n${url}`;
@@ -44,7 +58,7 @@ export function ShareNudge({
           )
         }
       >
-        {kind === "recruit" ? "LINEで知らせる" : "LINEで催促"}
+        {kind === "answer" ? "LINEで催促" : "LINEで知らせる"}
       </Button>
       <Button
         type="button"

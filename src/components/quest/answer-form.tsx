@@ -5,7 +5,7 @@ import { Loader2, MapPin, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ANSWER_LABEL, daysBetween, formatDay, type DateAnswer } from "@/lib/schedule";
+import { ANSWER_LABEL, daysBetween, formatDay, isDayOff, type DateAnswer } from "@/lib/schedule";
 import { submitAnswers } from "@/app/(app)/quests/actions";
 import { DayGrid, dayLabel } from "./day-grid";
 
@@ -72,6 +72,19 @@ export function AnswerForm({
       const current = new Set(prev[periodId] ?? []);
       if (current.has(date)) current.delete(date);
       else current.add(date);
+      return { ...prev, [periodId]: [...current].sort() };
+    });
+  };
+
+  /** 平日・土日祝をまとめて「行けない」にする（すでに全部入っていれば戻す） */
+  const toggleGroup = (periodId: string, dates: string[]) => {
+    setNgDates((prev) => {
+      const current = new Set(prev[periodId] ?? []);
+      const allOff = dates.every((d) => current.has(d));
+      for (const d of dates) {
+        if (allOff) current.delete(d);
+        else current.add(d);
+      }
       return { ...prev, [periodId]: [...current].sort() };
     });
   };
@@ -143,6 +156,12 @@ export function AnswerForm({
                       この中で<strong className="font-medium text-ink">行けない日</strong>
                       があればタップしてください（もう一度タップで取り消し）。
                     </p>
+                    <BulkButtons
+                      days={days}
+                      ng={ng}
+                      onToggle={(dates) => toggleGroup(p.id, dates)}
+                      onClear={() => setNgDates((prev) => ({ ...prev, [p.id]: [] }))}
+                    />
                     <DayGrid
                       days={days}
                       label={`${p.label}の行けない日`}
@@ -257,6 +276,59 @@ export function AnswerForm({
           回答を送信
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** 平日・土日祝をまとめて行けない日にするボタン */
+function BulkButtons({
+  days,
+  ng,
+  onToggle,
+  onClear,
+}: {
+  days: string[];
+  ng: Set<string>;
+  onToggle: (dates: string[]) => void;
+  onClear: () => void;
+}) {
+  const weekend = days.filter(isDayOff);
+  const weekdays = days.filter((d) => !isDayOff(d));
+  const groups = [
+    { key: "weekdays", label: "平日", dates: weekdays },
+    { key: "weekend", label: "土日祝", dates: weekend },
+  ].filter((g) => g.dates.length > 0);
+
+  return (
+    <div className="mb-3 flex flex-wrap gap-1.5">
+      {groups.map((g) => {
+        const on = g.dates.every((d) => ng.has(d));
+        return (
+          <button
+            key={g.key}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onToggle(g.dates)}
+            className={cn(
+              "h-9 rounded-full border px-3 text-xs transition-colors",
+              on
+                ? "border-ember/50 bg-ember/15 text-ember"
+                : "border-border bg-paper text-ink hover:border-forest/50",
+            )}
+          >
+            {on ? `${g.label}を戻す` : `${g.label}は全部行けない`}
+          </button>
+        );
+      })}
+      {ng.size > 0 && (
+        <button
+          type="button"
+          onClick={onClear}
+          className="h-9 rounded-full px-3 text-xs text-muted-foreground underline underline-offset-4"
+        >
+          すべて取り消す
+        </button>
+      )}
     </div>
   );
 }
