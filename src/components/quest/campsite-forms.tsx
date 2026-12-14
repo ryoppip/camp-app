@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus } from "lucide-react";
+import { ExternalLink, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isNapCampUrl, NAP_CAMP_URL } from "@/lib/campsite-link";
 import { addCampsiteCandidate } from "@/app/(app)/quests/actions";
 
 const inputClass = "h-11 bg-card px-3 text-base placeholder:text-muted-foreground/55";
@@ -50,6 +51,24 @@ export function CampsiteInputs({
         aria-label="キャンプ場の URL（任意）"
         className={inputClass}
       />
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {isNapCampUrl(url) ? (
+          <span className="text-forest">なっぷのページです。予約もそこからできます。</span>
+        ) : (
+          <>
+            <a
+              href={NAP_CAMP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 font-medium text-forest underline underline-offset-4"
+            >
+              なっぷで探す
+              <ExternalLink className="size-3" aria-hidden />
+            </a>
+            と、見つけたキャンプ場のページの URL をここに貼れます。
+          </>
+        )}
+      </p>
       <Button
         type="button"
         variant="outline"

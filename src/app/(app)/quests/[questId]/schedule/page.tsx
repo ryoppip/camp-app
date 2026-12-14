@@ -36,6 +36,7 @@ import {
   formatRange,
   type CandidateTally,
 } from "@/lib/schedule";
+import { isNapCampUrl } from "@/lib/campsite-link";
 import { recruitLabel } from "@/lib/quest";
 import { buildScheduleView, type ScheduleView } from "@/lib/schedule-view";
 import { todayInJapan } from "@/lib/today";
@@ -431,7 +432,7 @@ function CampsiteResults({ quest, poll }: { quest: QuestDetail; poll: CampsitePo
                       rel="noopener noreferrer"
                       className="mt-0.5 inline-flex items-center gap-1 text-xs text-forest underline underline-offset-4"
                     >
-                      サイトを見る
+                      {isNapCampUrl(c.url) ? "なっぷで見る" : "サイトを見る"}
                       <ExternalLink className="size-3" aria-hidden />
                     </a>
                   )}

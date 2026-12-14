@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Loader2, MapPin, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { isNapCampUrl } from "@/lib/campsite-link";
 import { cn } from "@/lib/utils";
 import { ANSWER_LABEL, daysBetween, formatDay, isDayOff, type DateAnswer } from "@/lib/schedule";
 import { submitAnswers } from "@/app/(app)/quests/actions";
@@ -242,7 +243,7 @@ export function AnswerForm({
                       rel="noopener noreferrer"
                       className="shrink-0 text-xs text-forest underline underline-offset-4"
                     >
-                      サイト
+                      {isNapCampUrl(c.url) ? "なっぷ" : "サイト"}
                     </a>
                   )}
                 </div>

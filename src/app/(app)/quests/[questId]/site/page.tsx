@@ -10,6 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCampsitePoll, getQuest } from "@/lib/data/quests";
 import { getQuestSite } from "@/lib/data/sites";
 import { formatDecided, formatNights } from "@/lib/schedule";
+import { isNapCampUrl } from "@/lib/campsite-link";
 import { mapUrl } from "@/lib/site";
 
 export const metadata: Metadata = { title: "キャンプ場" };
@@ -65,12 +66,23 @@ async function SiteContent({ params }: { params: Props["params"] }) {
               </p>
             )}
             {site.address && <p className="mt-2 pl-6 text-sm text-ink">{site.address}</p>}
-            <div className="mt-4 flex flex-wrap gap-2">
+            {isNapCampUrl(decided.url) && (
+              <a
+                href={decided.url!}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-forest text-base font-medium text-paper hover:bg-forest/90"
+              >
+                <ExternalLink className="size-4" aria-hidden />
+                なっぷで見る・予約する
+              </a>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
               <LinkButton href={mapUrl(decided.name, site.address)} external>
                 <MapPin aria-hidden />
                 地図で見る
               </LinkButton>
-              {decided.url && (
+              {decided.url && !isNapCampUrl(decided.url) && (
                 <LinkButton href={decided.url} external>
                   <ExternalLink aria-hidden />
                   サイトを開く

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { CalendarCheck, CalendarSearch, MapPin, X } from "lucide-react";
 import { CampsiteInputs } from "@/components/quest/campsite-forms";
+import { isNapCampUrl } from "@/lib/campsite-link";
 import { PeriodSlots } from "@/components/quest/period-picker";
 import { FormAlert, SubmitButton, TextAreaField, TextField } from "@/components/form/form-parts";
 import { Button } from "@/components/ui/button";
@@ -185,7 +186,11 @@ export function CreateQuestForm({
                 <MapPin className="size-4 shrink-0 text-forest" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink">{c.name}</p>
-                  {c.url && <p className="truncate text-xs text-muted-foreground">{c.url}</p>}
+                  {c.url && (
+                    <p className="truncate text-xs text-muted-foreground">
+                      {isNapCampUrl(c.url) ? "なっぷのページ" : c.url}
+                    </p>
+                  )}
                 </div>
                 <Button
                   type="button"
