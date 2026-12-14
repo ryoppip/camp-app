@@ -18,7 +18,7 @@
 | Docker | 未インストール → Supabase はローカルで動かさず、**クラウドの Supabase プロジェクトを開発用に使う** |
 | Supabase / Vercel | 未作成（Phase 1 の最初に作成が必要） |
 
-2026-12-14 時点：Phase 3（持ち物・買い出し、キャンプ場・予約）まで実装し、Vercel で公開済み（https://camp-app-kappa.vercel.app ）。Vercel の環境変数に `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を設定している。
+2026-12-14 時点：Phase 4（思い出）まで実装し、Vercel で公開済み（https://camp-app-kappa.vercel.app ）。Vercel の環境変数に `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を設定している。
 
 ---
 
@@ -262,7 +262,22 @@ erDiagram
 
 RLS：見るのはギルドのメンバー、書くのは受注した人。キャンプ場そのもの（quests.campsite_candidate_id）を決めるのは依頼主で、アンケートをしないときは `decide_campsite_direct`（候補に足してそのまま決定）を使う。
 
-**photos / memory_notes**（Phase 4。`quest_id` でクエストにひもづける）
+**quest_photos**（Phase 4。写真）
+| カラム | 型 | 備考 |
+|---|---|---|
+| id | uuid PK | |
+| quest_id | uuid → quests | |
+| path, thumb_path | text | Storage の非公開バケット `quest-photos` の「<クエストID>/<UUID>.jpg」と一覧用の「_t.jpg」 |
+| width, height | int | 縮めた後の大きさ |
+| caption | text null | 100文字まで（投稿した人だけ変えられる） |
+| uploaded_by | uuid null → profiles | |
+| created_at | timestamptz | |
+
+写真はブラウザで長い辺 1600px（品質 0.82）と 480px（一覧用）の JPEG に縮めてから Storage に直接送り、そのあと Server Action で行を作る。バケットは 1 ファイル 5MB まで・JPEG だけ。表示は 1 時間有効の署名付き URL。1 クエスト 300 枚まで、1 回 20 枚まで。
+
+**memory_notes**（Phase 4。ひとこと）：id、quest_id、user_id、body（1〜1000文字）、created_at。書き換えはできない（消して書き直す）。
+
+RLS（写真・ひとこと・Storage）：見るのはギルドのメンバー、投稿は受注した人、削除は投稿した人か依頼主。
 
 ### 4.3 アクセス制御（RLS）
 
@@ -368,6 +383,7 @@ flowchart TD
 - 定員は依頼主を含めた人数。締め切った後でも、依頼主が再開すれば再び受注できる
 - クリアは日程が決まっているクエストだけできる
 - アカウントはマイページから本人が削除できる（DB の関数 `delete_my_account`）。ギルドのオーナーは一番古くから参加しているメンバーに、クエストの依頼主は一番早く受注した人に引き継ぐ。ほかに誰もいなければ、そのギルドやクエストごと削除する
+- 思い出（Phase 4、`/quests/[id]/memories`、タブ「思い出」）：参加した人が写真（複数枚まとめて）とひとことを残せる。クリアした後も追加できる。写真はタップで大きく表示し、左右のスワイプで送れる。依頼書の画面には、写真があるか、ひとことがあるか、クリア済みのときに「思い出」として写真を 6 枚まで出す
 - キャンプ場・予約（Phase 3、`/quests/[id]/site`、タブ「キャンプ場」）：決まったキャンプ場の名前・地図（Google マップの検索リンク）・サイト・電話と、予約の状況（未予約／予約済み／予約不要、予約した人、予約番号、料金、区画、チェックイン・アウト、メモ）をまとめる。受注した人は誰でも書き換えられる。依頼書の「場所」には予約の状況も出す
 - 持ち物・買い出し（Phase 3、`/quests/[id]/gear`、タブ「準備」）：受注した人は誰でも追加し、担当者を選び、準備済みにチェックできる。「よく使うもの」をタップで追加できる。決まった日程を LINE で知らせる文面に「準備で持ち物の担当を決めよう」と入れる
 - クエストの招待リンク（`/q/<クエストID>/<ギルドの招待キー>`）：LINE で送るリンク。ログインしていない人は名前だけ入れて「ゲスト」（Supabase の匿名ログイン）として参加でき、ギルドに入ってそのクエストを受注する。受付終了・満員ならギルドにも入れない。ギルドの招待キーを再発行すると、古いリンクは使えなくなる

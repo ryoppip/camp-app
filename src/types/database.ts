@@ -448,6 +448,77 @@ export type Database = {
           },
         ];
       };
+      quest_photos: {
+        Row: {
+          id: string;
+          quest_id: string;
+          path: string;
+          thumb_path: string;
+          width: number;
+          height: number;
+          caption: string | null;
+          uploaded_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          quest_id: string;
+          path: string;
+          thumb_path: string;
+          width: number;
+          height: number;
+          caption?: string | null;
+          uploaded_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          caption?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quest_photos_quest_id_fkey";
+            columns: ["quest_id"];
+            isOneToOne: false;
+            referencedRelation: "quests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      memory_notes: {
+        Row: {
+          id: string;
+          quest_id: string;
+          user_id: string | null;
+          body: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          quest_id: string;
+          user_id?: string | null;
+          body: string;
+          created_at?: string;
+        };
+        Update: {
+          body?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "memory_notes_quest_id_fkey";
+            columns: ["quest_id"];
+            isOneToOne: false;
+            referencedRelation: "quests";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "memory_notes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       quest_sites: {
         Row: {
           quest_id: string;

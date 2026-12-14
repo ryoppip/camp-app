@@ -27,6 +27,8 @@ import { formatDecided, formatNights, formatRange } from "@/lib/schedule";
 import { buildScheduleView, type ScheduleView } from "@/lib/schedule-view";
 import { getQuestItems } from "@/lib/data/items";
 import { getQuestSite } from "@/lib/data/sites";
+import { getMemoryNotes, getQuestPhotos } from "@/lib/data/memories";
+import type { QuestPhoto } from "@/lib/memories";
 import { BOOKING_LABEL, type BookingStatus } from "@/lib/site";
 import type { QuestItem } from "@/lib/gear";
 import { acceptQuest, clearQuest, leaveQuest, setRecruiting } from "../actions";
@@ -51,12 +53,15 @@ async function QuestContent({ params, searchParams }: Props) {
   if (!quest) notFound();
 
   const poll = quest.scheduleMode === "poll";
-  const [schedule, campsites, items, site] = await Promise.all([
+  const [schedule, campsites, items, site, photos, notes] = await Promise.all([
     poll ? getSchedule(quest.id) : null,
     getCampsitePoll(quest.id),
     getQuestItems(quest.id),
     getQuestSite(quest.id),
+    getQuestPhotos(quest.id),
+    getMemoryNotes(quest.id),
   ]);
+  const showMemories = photos.length > 0 || notes.length > 0 || quest.status === "cleared";
   const view = schedule ? buildScheduleView(quest, schedule) : null;
   const schedulePath = `/quests/${quest.id}/schedule`;
 
@@ -114,6 +119,20 @@ async function QuestContent({ params, searchParams }: Props) {
             </Section>
           )}
 
+          {showMemories && (
+            <Section
+              title="思い出"
+              action={<SectionLink href={`/quests/${quest.id}/memories`}>すべて見る</SectionLink>}
+            >
+              <MemoriesPreview
+                questId={quest.id}
+                photos={photos}
+                noteCount={notes.length}
+                canWrite={Boolean(quest.me)}
+              />
+            </Section>
+          )}
+
           {(quest.me || items.length > 0) && (
             <Section
               title="準備（持ち物・買い出し）"
@@ -168,6 +187,56 @@ function Section({
       </div>
       {children}
     </section>
+  );
+}
+
+/** 思い出：写真の一部とひとことの数 */
+function MemoriesPreview({
+  questId,
+  photos,
+  noteCount,
+  canWrite,
+}: {
+  questId: string;
+  photos: QuestPhoto[];
+  noteCount: number;
+  canWrite: boolean;
+}) {
+  const href = `/quests/${questId}/memories`;
+  if (photos.length === 0) {
+    return (
+      <Link
+        href={href}
+        className="block rounded-xl border border-dashed border-border px-4 py-4 text-sm text-muted-foreground hover:border-forest/40"
+      >
+        {noteCount > 0
+          ? `ひとことが${noteCount}件あります。`
+          : canWrite
+            ? "キャンプの写真やひとことを残しましょう。"
+            : "まだ写真はありません。"}
+      </Link>
+    );
+  }
+  const shown = photos.slice(0, 6);
+  return (
+    <Link href={href} className="block">
+      <ul className="grid grid-cols-3 gap-1">
+        {shown.map((p, i) => (
+          <li key={p.id} className="relative aspect-square overflow-hidden rounded-md bg-muted">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={p.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
+            {i === shown.length - 1 && photos.length > shown.length && (
+              <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-sm font-medium text-white">
+                +{photos.length - shown.length}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-muted-foreground">
+        写真 {photos.length}枚・ひとこと {noteCount}件
+      </p>
+    </Link>
   );
 }
 

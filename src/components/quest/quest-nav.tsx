@@ -12,7 +12,7 @@ const TABS: Tab[] = [
   { label: "日程", icon: CalendarDays, path: "/schedule", ready: true },
   { label: "準備", icon: Backpack, path: "/gear", ready: true },
   { label: "キャンプ場", icon: MapPin, path: "/site", ready: true },
-  { label: "思い出", icon: Images, path: "/memories", ready: false },
+  { label: "思い出", icon: Images, path: "/memories", ready: true },
 ];
 
 /** クエストの中を移動する、画面下部に固定のタブ */
