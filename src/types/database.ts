@@ -394,6 +394,66 @@ export type Database = {
           },
         ];
       };
+      quest_items: {
+        Row: {
+          id: string;
+          quest_id: string;
+          kind: Database["public"]["Enums"]["item_kind"];
+          category: string;
+          name: string;
+          quantity: string | null;
+          assignee_id: string | null;
+          is_done: boolean;
+          sort_order: number;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          quest_id: string;
+          kind?: Database["public"]["Enums"]["item_kind"];
+          category?: string;
+          name: string;
+          quantity?: string | null;
+          assignee_id?: string | null;
+          is_done?: boolean;
+          sort_order?: number;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          kind?: Database["public"]["Enums"]["item_kind"];
+          category?: string;
+          name?: string;
+          quantity?: string | null;
+          assignee_id?: string | null;
+          is_done?: boolean;
+          sort_order?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quest_items_quest_id_fkey";
+            columns: ["quest_id"];
+            isOneToOne: false;
+            referencedRelation: "quests";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quest_items_assignee_id_fkey";
+            columns: ["assignee_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quest_items_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -490,6 +550,7 @@ export type Database = {
     };
     Enums: {
       date_answer: "yes" | "maybe" | "no";
+      item_kind: "gear" | "shopping";
       guild_role: "owner" | "member";
       quest_role: "leader" | "member";
       quest_status: "planning" | "scheduled" | "preparing" | "cleared";

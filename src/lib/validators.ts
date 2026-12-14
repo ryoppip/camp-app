@@ -123,6 +123,24 @@ export const campsiteSchema = z.object({
     .transform((v) => (v ? v : null)),
 });
 
+/** 持ち物・買い出しの 1 件 */
+export const itemSchema = z.object({
+  kind: z.enum(["gear", "shopping"]),
+  category: z.string().trim().min(1).max(20),
+  name: z
+    .string()
+    .trim()
+    .min(1, "名前を入力してください")
+    .max(40, "名前は40文字以内で入力してください"),
+  quantity: z
+    .string()
+    .trim()
+    .max(20, "数量は20文字以内で入力してください")
+    .optional()
+    .transform((v) => (v ? v : null)),
+  assigneeId: z.uuid().nullable(),
+});
+
 /** 日程の回答 1 件（送信用） */
 export const dateAnswerItemSchema = z.object({
   candidate_id: z.uuid(),

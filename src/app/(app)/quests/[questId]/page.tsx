@@ -25,6 +25,8 @@ import {
 import { QUEST_STAGES, recruitLabel } from "@/lib/quest";
 import { formatDecided, formatNights, formatRange } from "@/lib/schedule";
 import { buildScheduleView, type ScheduleView } from "@/lib/schedule-view";
+import { getQuestItems } from "@/lib/data/items";
+import type { QuestItem } from "@/lib/gear";
 import { acceptQuest, clearQuest, leaveQuest, setRecruiting } from "../actions";
 
 export const metadata: Metadata = { title: "クエスト" };
@@ -47,9 +49,10 @@ async function QuestContent({ params, searchParams }: Props) {
   if (!quest) notFound();
 
   const poll = quest.scheduleMode === "poll";
-  const [schedule, campsites] = await Promise.all([
+  const [schedule, campsites, items] = await Promise.all([
     poll ? getSchedule(quest.id) : null,
     getCampsitePoll(quest.id),
+    getQuestItems(quest.id),
   ]);
   const view = schedule ? buildScheduleView(quest, schedule) : null;
   const schedulePath = `/quests/${quest.id}/schedule`;
@@ -107,6 +110,15 @@ async function QuestContent({ params, searchParams }: Props) {
               <TopCandidates view={view} />
             </Section>
           )}
+
+          {(quest.me || items.length > 0) && (
+            <Section
+              title="準備（持ち物・買い出し）"
+              action={<SectionLink href={`/quests/${quest.id}/gear`}>開く</SectionLink>}
+            >
+              <GearSummary questId={quest.id} items={items} userId={user.id} />
+            </Section>
+          )}
         </div>
 
         <aside className="lg:sticky lg:top-20 lg:[&>section:first-child]:mt-0">
@@ -153,6 +165,50 @@ function Section({
       </div>
       {children}
     </section>
+  );
+}
+
+/** 準備の状況：自分の担当と、担当が決まっていない数 */
+function GearSummary({
+  questId,
+  items,
+  userId,
+}: {
+  questId: string;
+  items: QuestItem[];
+  userId: string;
+}) {
+  const mine = items.filter((i) => i.assigneeId === userId);
+  const unassigned = items.filter((i) => !i.assigneeId).length;
+  return (
+    <Link
+      href={`/quests/${questId}/gear`}
+      className="block rounded-xl border border-border bg-card px-4 py-3 text-sm hover:border-forest/40"
+    >
+      {items.length === 0 ? (
+        <span className="text-muted-foreground">
+          まだ何もありません。誰が何を持っていくかを決めましょう。
+        </span>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <p className="text-ink">
+            あなたの担当：
+            {mine.length > 0 ? (
+              <span className="font-medium">
+                {mine.map((i) => (i.isDone ? `${i.name}✓` : i.name)).join("、")}
+              </span>
+            ) : (
+              <span className="text-muted-foreground">なし</span>
+            )}
+          </p>
+          <p className={cn("text-xs", unassigned > 0 ? "text-ember" : "text-forest")}>
+            {unassigned > 0
+              ? `担当が決まっていないもの：${unassigned}件`
+              : `全${items.length}件の担当が決まっています`}
+          </p>
+        </div>
+      )}
+    </Link>
   );
 }
 
