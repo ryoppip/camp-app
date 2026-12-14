@@ -6,7 +6,7 @@ export default function PrivacyPage() {
   return (
     <article>
       <h1>プライバシーポリシー</h1>
-      <p className="text-muted-foreground">制定日：2026年12月11日</p>
+      <p className="text-muted-foreground">制定日：2026年12月11日（2026年12月14日 更新）</p>
       <p>
         CAMP
         GUILD（以下「本アプリ」）は、友達同士でキャンプの企画・日程調整を行うためのアプリです。本アプリの運営者（以下「運営者」）は、利用者の情報を次のとおり取り扱います。
@@ -19,7 +19,11 @@ export default function PrivacyPage() {
           Google でログインした場合は、Google
           アカウントの氏名とメールアドレス（プロフィール画像などそれ以外の情報は使いません）
         </li>
-        <li>本アプリに入力した内容（ギルド、クエスト、日程の候補と回答など）</li>
+        <li>
+          LINE の中で招待リンクを開いた場合は、LINE
+          の表示名（名前の欄に入れておくためだけに使い、保存するのは参加するときに送った名前だけです）
+        </li>
+        <li>本アプリに入力した内容（ギルド、クエスト、日程の候補と回答、持ち物など）</li>
         <li>ログインの状態を保つための Cookie</li>
       </ul>
 
@@ -46,7 +50,10 @@ export default function PrivacyPage() {
         <li>Supabase（ログインとデータベース）</li>
         <li>Vercel（アプリの公開）</li>
         <li>Google（Google でログインする場合の認証）</li>
-        <li>Cloudflare Turnstile（ログイン・登録・参加のときに、ロボットではないことを確認するため）</li>
+        <li>LINE（LINE の中で招待リンクを開いた場合に、LINE の表示名を受け取るため）</li>
+        <li>
+          Cloudflare Turnstile（ログイン・登録・参加のときに、ロボットではないことを確認するため）
+        </li>
       </ul>
 
       <h2>6. 情報の削除</h2>

@@ -3,6 +3,7 @@
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { shareUrl } from "@/lib/liff";
 
 /**
  * LINE で仲間に知らせる・文面をコピーする。
@@ -27,7 +28,7 @@ export function ShareNudge({
   details?: string[];
 }) {
   const message = () => {
-    const url = `${window.location.origin}${path}`;
+    const url = shareUrl(path);
     if (kind === "recruit") {
       return `キャンプのクエスト「${questTitle}」を貼り出しました！\n行ける人はリンクから参加してください（登録なしで、名前だけで参加できます）。\n${url}`;
     }

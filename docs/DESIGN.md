@@ -18,7 +18,7 @@
 | Docker | 未インストール → Supabase はローカルで動かさず、**クラウドの Supabase プロジェクトを開発用に使う** |
 | Supabase / Vercel | 未作成（Phase 1 の最初に作成が必要） |
 
-2026-12-11 時点：Phase 2 まで実装し、Vercel で公開済み（https://camp-app-kappa.vercel.app ）。Vercel の環境変数に `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を設定している。
+2026-12-14 時点：Phase 2 までと、Phase 3 の持ち物・買い出しを実装し、Vercel で公開済み（https://camp-app-kappa.vercel.app ）。Vercel の環境変数に `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を設定している。
 
 ---
 
@@ -232,7 +232,24 @@ erDiagram
 
 未回答は「そのクエストを受注した人のうち、回答の行がない人」として計算する。
 
-**campsites / items / photos / memory_notes**（Phase 3・4。`quest_id` でクエストにひもづける。項目は v0.2 の案のまま）
+**quest_items**（Phase 3。持ち物と買い出しを1つのテーブルで扱う）
+| カラム | 型 | 備考 |
+|---|---|---|
+| id | uuid PK | |
+| quest_id | uuid → quests | |
+| kind | enum `gear`（持ち物）/ `shopping`（買い出し） | |
+| category | text | 例：テント・タープ、寝具、調理、食材。アプリの決まったリストから選ぶ |
+| name | text | 1〜40文字 |
+| quantity | text null | 例：「2張」「1kg」 |
+| assignee_id | uuid null → profiles | 担当者。受注している人だけ。受注を取り消すと外れる。担当が変わると準備済みは外れる |
+| is_done | boolean | 準備済み・購入済み |
+| sort_order | int | |
+| created_by | uuid null → profiles | 追加した人 |
+| created_at | timestamptz | |
+
+1 つのクエストに 200 件まで。RLS：見るのはギルドのメンバー、追加・編集は受注した人、削除は追加した人か依頼主。
+
+**photos / memory_notes**（Phase 4。`quest_id` でクエストにひもづける）
 
 ### 4.3 アクセス制御（RLS）
 
@@ -338,6 +355,8 @@ flowchart TD
 - 定員は依頼主を含めた人数。締め切った後でも、依頼主が再開すれば再び受注できる
 - クリアは日程が決まっているクエストだけできる
 - アカウントはマイページから本人が削除できる（DB の関数 `delete_my_account`）。ギルドのオーナーは一番古くから参加しているメンバーに、クエストの依頼主は一番早く受注した人に引き継ぐ。ほかに誰もいなければ、そのギルドやクエストごと削除する
+- LINE の名前（LIFF）：`NEXT_PUBLIC_LIFF_ID` を設定すると、共有する招待リンクは `https://liff.line.me/<LIFF ID>/<クエストID>/<招待キー>` になる。LIFF アプリのエンドポイント URL は `https://<サイト>/q`（`/q` のページが `liff.state` を見て招待ページへ進める）。LINE の中で開くと、名前の欄に LINE の表示名を入れておく（書き換えられる。LINE の情報は保存しない）。LINE 以外で開いたときは今までどおり名前を入力する
+- 持ち物・買い出し（Phase 3、`/quests/[id]/gear`、タブ「準備」）：受注した人は誰でも追加し、担当者を選び、準備済みにチェックできる。「よく使うもの」をタップで追加できる。決まった日程を LINE で知らせる文面に「準備で持ち物の担当を決めよう」と入れる
 - クエストの招待リンク（`/q/<クエストID>/<ギルドの招待キー>`）：LINE で送るリンク。ログインしていない人は名前だけ入れて「ゲスト」（Supabase の匿名ログイン）として参加でき、ギルドに入ってそのクエストを受注する。受付終了・満員ならギルドにも入れない。ギルドの招待キーを再発行すると、古いリンクは使えなくなる
 - ゲストができるのは、日程の回答と、ギルド・クエストを見ることだけ。ギルドやクエストを作る、招待キーで参加する、アプリの中でクエストを受注することはできない（DB のトリガーで止める）。ただし別のクエストの招待リンクからなら参加できる。マイページから Google かメールアドレスを登録すると、回答とギルドを引き継いで普通のアカウントになる
 - アカウント削除でオーナー・依頼主を引き継ぐ相手は、ゲストではないメンバーに限る

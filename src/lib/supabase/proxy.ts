@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { isSupabaseConfigured, getSupabaseEnv } from "./env";
 
 /** ログインしなくても開けるページ */
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/privacy", "/terms"];
+const PUBLIC_PATHS = ["/", "/login", "/signup", "/privacy", "/terms", "/q"];
 const PUBLIC_PREFIXES = ["/auth/", "/q/"];
 /** ゲスト（招待リンクから名前だけで参加した人）が使えないページ。マイページの登録案内へ移動させる */
 const MEMBER_ONLY_PATTERNS = [
