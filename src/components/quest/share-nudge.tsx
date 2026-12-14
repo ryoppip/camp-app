@@ -37,7 +37,7 @@ export function ShareNudge({
         "",
         ...details,
         "",
-        "くわしくはこちら",
+        "持ち物の担当を決めよう！ここから持っていくものを選んでね",
         url,
       ].join("\n");
     }

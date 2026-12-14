@@ -14,10 +14,10 @@ export const metadata: Metadata = { title: "クエストへの招待" };
 
 type Props = PageProps<"/q/[questId]/[code]">;
 
-export default function QuestInvitePage({ params }: Props) {
+export default function QuestInvitePage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<InviteSkeleton />}>
-      <InviteContent params={params} />
+      <InviteContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -32,8 +32,10 @@ function InviteSkeleton() {
   );
 }
 
-async function InviteContent({ params }: Pick<Props, "params">) {
+async function InviteContent({ params, searchParams }: Props) {
   const { questId, code } = await params;
+  // ?to=gear：日程決定のお知らせから来たら、参加後に「準備」を開く
+  const to = (await searchParams).to === "gear" ? "gear" : undefined;
   const id = uuidSchema.safeParse(questId);
   const key = inviteCodeSchema.safeParse(code);
 
@@ -64,9 +66,11 @@ async function InviteContent({ params }: Pick<Props, "params">) {
   // すでに参加している人は、そのままクエストへ
   if (quest.is_quest_member) {
     redirect(
-      quest.schedule_mode === "poll" && quest.status === "planning"
-        ? `/quests/${quest.quest_id}/schedule`
-        : `/quests/${quest.quest_id}`,
+      to === "gear"
+        ? `/quests/${quest.quest_id}/gear`
+        : quest.schedule_mode === "poll" && quest.status === "planning"
+          ? `/quests/${quest.quest_id}/schedule`
+          : `/quests/${quest.quest_id}`,
     );
   }
 
@@ -76,7 +80,7 @@ async function InviteContent({ params }: Pick<Props, "params">) {
     ? `${formatRange(quest.start_date, quest.end_date)}（${formatNights(quest.start_date, quest.end_date)}）`
     : "参加する人で日程を調整中";
   const submitLabel = polling ? "参加して日程に答える" : "このキャンプに参加する";
-  const loginHref = `/login?next=${encodeURIComponent(`/q/${quest.quest_id}/${inviteKey}`)}`;
+  const loginHref = `/login?next=${encodeURIComponent(`/q/${quest.quest_id}/${inviteKey}${to ? `?to=${to}` : ""}`)}`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -124,11 +128,21 @@ async function InviteContent({ params }: Pick<Props, "params">) {
             {user.displayName} さんとして参加します。ギルド「{quest.guild_name}
             」にも入ります。
           </p>
-          <MemberJoinForm questId={quest.quest_id} code={inviteKey} submitLabel={submitLabel} />
+          <MemberJoinForm
+            questId={quest.quest_id}
+            code={inviteKey}
+            to={to}
+            submitLabel={submitLabel}
+          />
         </div>
       ) : (
         <div className="flex flex-col gap-5">
-          <GuestJoinForm questId={quest.quest_id} code={inviteKey} submitLabel={submitLabel} />
+          <GuestJoinForm
+            questId={quest.quest_id}
+            code={inviteKey}
+            to={to}
+            submitLabel={submitLabel}
+          />
           <p className="text-center text-sm text-muted-foreground">
             CAMP GUILD のアカウントがある人は{" "}
             <Link href={loginHref} className="font-medium text-forest underline underline-offset-4">

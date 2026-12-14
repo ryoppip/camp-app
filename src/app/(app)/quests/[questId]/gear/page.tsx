@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { FormAlert } from "@/components/form/form-parts";
 import { GearBoard } from "@/components/gear/gear-board";
 import { QuestHeader } from "@/components/quest/quest-header";
 import { QuestSkeleton } from "@/components/quest/quest-skeleton";
@@ -12,19 +13,20 @@ export const metadata: Metadata = { title: "準備" };
 
 type Props = PageProps<"/quests/[questId]/gear">;
 
-export default function GearPage({ params }: Props) {
+export default function GearPage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto w-full max-w-2xl">
       <Suspense fallback={<QuestSkeleton />}>
-        <GearContent params={params} />
+        <GearContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function GearContent({ params }: { params: Props["params"] }) {
+async function GearContent({ params, searchParams }: Props) {
   const user = await getCurrentUser();
   const { questId } = await params;
+  const { joined } = await searchParams;
   const quest = await getQuest(questId, user.id);
   if (!quest) notFound();
   const items = await getQuestItems(quest.id);
@@ -33,6 +35,11 @@ async function GearContent({ params }: { params: Props["params"] }) {
   return (
     <>
       <QuestHeader quest={quest} subtitle="持ち物・買い出し" />
+      {joined && (
+        <div className="mb-5">
+          <FormAlert tone="success">クエストに参加しました。</FormAlert>
+        </div>
+      )}
       <p className="mb-5 text-sm leading-relaxed text-muted-foreground">
         {canEdit
           ? "誰が何を持っていくか、何を買うかを決めましょう。担当を選ぶと全員に見えます。準備できたらチェックを付けてください。"

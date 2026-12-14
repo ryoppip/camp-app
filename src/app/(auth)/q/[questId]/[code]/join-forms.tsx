@@ -12,15 +12,17 @@ const initialState: FormState = {};
 export function GuestJoinForm({
   questId,
   code,
+  to,
   submitLabel,
 }: {
   questId: string;
   code: string;
+  to?: "gear";
   submitLabel: string;
 }) {
   const [captchaReady, setCaptchaReady] = useState(!CAPTCHA_ENABLED);
   const [state, formAction, pending] = useActionState(
-    joinQuestAsGuest.bind(null, questId, code),
+    joinQuestAsGuest.bind(null, questId, code, to),
     initialState,
   );
 
@@ -50,14 +52,16 @@ export function GuestJoinForm({
 export function MemberJoinForm({
   questId,
   code,
+  to,
   submitLabel,
 }: {
   questId: string;
   code: string;
+  to?: "gear";
   submitLabel: string;
 }) {
   const [state, formAction, pending] = useActionState(
-    joinQuestAsMember.bind(null, questId, code),
+    joinQuestAsMember.bind(null, questId, code, to),
     initialState,
   );
 

@@ -27,7 +27,8 @@ function rpcErrorMessage(message: string | undefined, fallback: string) {
 }
 
 /** 参加したあとに開くページ。日程調整中なら回答の画面へ */
-async function destination(questId: string) {
+async function destination(questId: string, to?: string) {
+  if (to === "gear") return `/quests/${questId}/gear?joined=1`;
   const supabase = await createClient();
   const { data } = await supabase
     .from("quests")
@@ -61,6 +62,7 @@ async function join(questId: string, code: string): Promise<string | null> {
 export async function joinQuestAsGuest(
   rawQuestId: string,
   rawCode: string,
+  to: string | undefined,
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
@@ -105,16 +107,20 @@ export async function joinQuestAsGuest(
 
   const joinError = await join(invite.questId, invite.code);
   if (joinError) return { error: joinError, values };
-  redirect(await destination(invite.questId));
+  redirect(await destination(invite.questId, to));
 }
 
 /** ログインしている人：ボタンひとつで参加する */
-export async function joinQuestAsMember(rawQuestId: string, rawCode: string): Promise<FormState> {
+export async function joinQuestAsMember(
+  rawQuestId: string,
+  rawCode: string,
+  to?: string,
+): Promise<FormState> {
   // ゲストも、LINE で届いた別のクエストのリンクからなら参加できる
   await getCurrentUser();
   const invite = parseInvite(rawQuestId, rawCode);
   if (!invite) return { error: "リンクが正しくありません" };
   const joinError = await join(invite.questId, invite.code);
   if (joinError) return { error: joinError };
-  redirect(await destination(invite.questId));
+  redirect(await destination(invite.questId, to));
 }
