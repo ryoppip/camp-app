@@ -2,13 +2,7 @@
 // `npm run db:types` で supabase/migrations から生成した内容に置き換える（手で編集しない）。
 // ※ 現在は supabase/migrations に合わせて手書きした暫定版。
 
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[];
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   public: {
@@ -454,6 +448,57 @@ export type Database = {
           },
         ];
       };
+      quest_sites: {
+        Row: {
+          quest_id: string;
+          address: string | null;
+          phone: string | null;
+          booking_status: Database["public"]["Enums"]["booking_status"];
+          booked_by: string | null;
+          booking_ref: string | null;
+          price: string | null;
+          site_no: string | null;
+          check_in: string | null;
+          check_out: string | null;
+          notes: string | null;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          quest_id: string;
+          address?: string | null;
+          phone?: string | null;
+          booking_status?: Database["public"]["Enums"]["booking_status"];
+          booked_by?: string | null;
+          booking_ref?: string | null;
+          price?: string | null;
+          site_no?: string | null;
+          check_in?: string | null;
+          check_out?: string | null;
+          notes?: string | null;
+        };
+        Update: {
+          address?: string | null;
+          phone?: string | null;
+          booking_status?: Database["public"]["Enums"]["booking_status"];
+          booked_by?: string | null;
+          booking_ref?: string | null;
+          price?: string | null;
+          site_no?: string | null;
+          check_in?: string | null;
+          check_out?: string | null;
+          notes?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quest_sites_quest_id_fkey";
+            columns: ["quest_id"];
+            isOneToOne: true;
+            referencedRelation: "quests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -461,6 +506,10 @@ export type Database = {
       back_to_period_step: { Args: { p_quest_id: string }; Returns: undefined };
       can_view_quest: { Args: { p_quest_id: string }; Returns: boolean };
       clear_quest: { Args: { p_quest_id: string }; Returns: undefined };
+      decide_campsite_direct: {
+        Args: { p_quest_id: string; p_name: string; p_url: string | null };
+        Returns: string;
+      };
       create_guild: {
         Args: { p_name: string; p_description?: string | null };
         Returns: string;
@@ -549,6 +598,7 @@ export type Database = {
       shares_guild_with: { Args: { p_user_id: string }; Returns: boolean };
     };
     Enums: {
+      booking_status: "not_booked" | "booked" | "not_needed";
       date_answer: "yes" | "maybe" | "no";
       item_kind: "gear" | "shopping";
       guild_role: "owner" | "member";
@@ -562,7 +612,5 @@ export type Database = {
 
 type PublicSchema = Database["public"];
 
-export type Tables<T extends keyof PublicSchema["Tables"]> =
-  PublicSchema["Tables"][T]["Row"];
-export type Enums<T extends keyof PublicSchema["Enums"]> =
-  PublicSchema["Enums"][T];
+export type Tables<T extends keyof PublicSchema["Tables"]> = PublicSchema["Tables"][T]["Row"];
+export type Enums<T extends keyof PublicSchema["Enums"]> = PublicSchema["Enums"][T];

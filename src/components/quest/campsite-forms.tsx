@@ -13,9 +13,11 @@ const inputClass = "h-11 bg-card px-3 text-base placeholder:text-muted-foregroun
 export function CampsiteInputs({
   onAdd,
   disabled,
+  buttonLabel = "候補に追加",
 }: {
   onAdd: (c: { name: string; url: string }) => boolean | Promise<boolean>;
   disabled?: boolean;
+  buttonLabel?: string;
 }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
@@ -56,7 +58,7 @@ export function CampsiteInputs({
         onClick={add}
       >
         <Plus aria-hidden />
-        候補に追加
+        {buttonLabel}
       </Button>
     </div>
   );

@@ -18,7 +18,7 @@
 | Docker | 未インストール → Supabase はローカルで動かさず、**クラウドの Supabase プロジェクトを開発用に使う** |
 | Supabase / Vercel | 未作成（Phase 1 の最初に作成が必要） |
 
-2026-12-14 時点：Phase 2 までと、Phase 3 の持ち物・買い出しを実装し、Vercel で公開済み（https://camp-app-kappa.vercel.app ）。Vercel の環境変数に `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を設定している。
+2026-12-14 時点：Phase 3（持ち物・買い出し、キャンプ場・予約）まで実装し、Vercel で公開済み（https://camp-app-kappa.vercel.app ）。Vercel の環境変数に `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を設定している。
 
 ---
 
@@ -249,6 +249,19 @@ erDiagram
 
 1 つのクエストに 200 件まで。RLS：見るのはギルドのメンバー、追加・編集は受注した人、削除は追加した人か依頼主。
 
+**quest_sites**（Phase 3。クエストごとに 1 行。キャンプ場の住所と予約の状況）
+| カラム | 型 | 備考 |
+|---|---|---|
+| quest_id | uuid PK → quests | |
+| address, phone | text null | 住所（地図のリンクに使う）、電話番号 |
+| booking_status | enum `not_booked`（未予約）/ `booked`（予約済み）/ `not_needed`（予約不要） | |
+| booked_by | uuid null → profiles | 予約した人。受注している人だけ。受注を取り消すと空く |
+| booking_ref, price, site_no, check_in, check_out | text null | 予約番号、料金、区画、チェックイン・アウト（自由に書く） |
+| notes | text null | メモ（500文字まで） |
+| updated_by, updated_at | | 最後に書いた人と日時（トリガーで入れる） |
+
+RLS：見るのはギルドのメンバー、書くのは受注した人。キャンプ場そのもの（quests.campsite_candidate_id）を決めるのは依頼主で、アンケートをしないときは `decide_campsite_direct`（候補に足してそのまま決定）を使う。
+
 **photos / memory_notes**（Phase 4。`quest_id` でクエストにひもづける）
 
 ### 4.3 アクセス制御（RLS）
@@ -355,6 +368,7 @@ flowchart TD
 - 定員は依頼主を含めた人数。締め切った後でも、依頼主が再開すれば再び受注できる
 - クリアは日程が決まっているクエストだけできる
 - アカウントはマイページから本人が削除できる（DB の関数 `delete_my_account`）。ギルドのオーナーは一番古くから参加しているメンバーに、クエストの依頼主は一番早く受注した人に引き継ぐ。ほかに誰もいなければ、そのギルドやクエストごと削除する
+- キャンプ場・予約（Phase 3、`/quests/[id]/site`、タブ「キャンプ場」）：決まったキャンプ場の名前・地図（Google マップの検索リンク）・サイト・電話と、予約の状況（未予約／予約済み／予約不要、予約した人、予約番号、料金、区画、チェックイン・アウト、メモ）をまとめる。受注した人は誰でも書き換えられる。依頼書の「場所」には予約の状況も出す
 - 持ち物・買い出し（Phase 3、`/quests/[id]/gear`、タブ「準備」）：受注した人は誰でも追加し、担当者を選び、準備済みにチェックできる。「よく使うもの」をタップで追加できる。決まった日程を LINE で知らせる文面に「準備で持ち物の担当を決めよう」と入れる
 - クエストの招待リンク（`/q/<クエストID>/<ギルドの招待キー>`）：LINE で送るリンク。ログインしていない人は名前だけ入れて「ゲスト」（Supabase の匿名ログイン）として参加でき、ギルドに入ってそのクエストを受注する。受付終了・満員ならギルドにも入れない。ギルドの招待キーを再発行すると、古いリンクは使えなくなる
 - ゲストができるのは、日程の回答と、ギルド・クエストを見ることだけ。ギルドやクエストを作る、招待キーで参加する、アプリの中でクエストを受注することはできない（DB のトリガーで止める）。ただし別のクエストの招待リンクからなら参加できる。マイページから Google かメールアドレスを登録すると、回答とギルドを引き継いで普通のアカウントになる

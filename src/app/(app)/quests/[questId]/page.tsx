@@ -26,6 +26,8 @@ import { QUEST_STAGES, recruitLabel } from "@/lib/quest";
 import { formatDecided, formatNights, formatRange } from "@/lib/schedule";
 import { buildScheduleView, type ScheduleView } from "@/lib/schedule-view";
 import { getQuestItems } from "@/lib/data/items";
+import { getQuestSite } from "@/lib/data/sites";
+import { BOOKING_LABEL, type BookingStatus } from "@/lib/site";
 import type { QuestItem } from "@/lib/gear";
 import { acceptQuest, clearQuest, leaveQuest, setRecruiting } from "../actions";
 
@@ -49,10 +51,11 @@ async function QuestContent({ params, searchParams }: Props) {
   if (!quest) notFound();
 
   const poll = quest.scheduleMode === "poll";
-  const [schedule, campsites, items] = await Promise.all([
+  const [schedule, campsites, items, site] = await Promise.all([
     poll ? getSchedule(quest.id) : null,
     getCampsitePoll(quest.id),
     getQuestItems(quest.id),
+    getQuestSite(quest.id),
   ]);
   const view = schedule ? buildScheduleView(quest, schedule) : null;
   const schedulePath = `/quests/${quest.id}/schedule`;
@@ -79,7 +82,7 @@ async function QuestContent({ params, searchParams }: Props) {
       {/* パソコンでは 左：依頼書と日程 / 右：参加者と依頼主メニュー */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10">
         <div>
-          <QuestSheet quest={quest} campsites={campsites} />
+          <QuestSheet quest={quest} campsites={campsites} booking={site.bookingStatus} />
 
           <div className="mt-5">
             <AcceptArea quest={quest} isGuest={user.isGuest} />
@@ -226,23 +229,29 @@ function SectionLink({ href, children }: { href: string; children: ReactNode }) 
 function CampsiteSummary({
   quest,
   campsites,
+  booking,
 }: {
   quest: QuestDetail;
+  booking: BookingStatus;
   campsites: { candidates: CampsiteCandidate[]; votes: CampsiteVote[] };
 }) {
   const decided = campsites.candidates.find((c) => c.id === quest.campsiteCandidateId);
   if (decided) {
-    return decided.url ? (
-      <a
-        href={decided.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-forest underline underline-offset-4"
+    return (
+      <Link
+        href={`/quests/${quest.id}/site`}
+        className="group inline-flex flex-wrap items-center gap-x-2"
       >
-        {decided.name}
-      </a>
-    ) : (
-      <span className="text-ink">{decided.name}</span>
+        <span className="text-forest underline underline-offset-4">{decided.name}</span>
+        <span
+          className={cn(
+            "text-xs",
+            booking === "not_booked" ? "text-ember" : "text-muted-foreground",
+          )}
+        >
+          {BOOKING_LABEL[booking]}
+        </span>
+      </Link>
     );
   }
   if (campsites.candidates.length > 0) {
@@ -255,14 +264,20 @@ function CampsiteSummary({
       </Link>
     );
   }
-  return <span className="text-muted-foreground">キャンプ場はこれから</span>;
+  return (
+    <Link href={`/quests/${quest.id}/site`} className="text-muted-foreground hover:underline">
+      キャンプ場はこれから
+    </Link>
+  );
 }
 
 function QuestSheet({
   quest,
   campsites,
+  booking,
 }: {
   quest: QuestDetail;
+  booking: BookingStatus;
   campsites: { candidates: CampsiteCandidate[]; votes: CampsiteVote[] };
 }) {
   const when = quest.startDate
@@ -287,7 +302,7 @@ function QuestSheet({
         <dd className="text-ink">{when}</dd>
         <dt className="text-xs leading-5 text-muted-foreground">場所</dt>
         <dd>
-          <CampsiteSummary quest={quest} campsites={campsites} />
+          <CampsiteSummary quest={quest} campsites={campsites} booking={booking} />
         </dd>
         <dt className="text-xs leading-5 text-muted-foreground">定員</dt>
         <dd className="text-ink">{quest.capacity ? `${quest.capacity}人まで` : "制限なし"}</dd>

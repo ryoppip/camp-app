@@ -11,7 +11,7 @@ const TABS: Tab[] = [
   { label: "依頼書", icon: ScrollText, path: "", ready: true },
   { label: "日程", icon: CalendarDays, path: "/schedule", ready: true },
   { label: "準備", icon: Backpack, path: "/gear", ready: true },
-  { label: "キャンプ場", icon: MapPin, path: "/site", ready: false },
+  { label: "キャンプ場", icon: MapPin, path: "/site", ready: true },
   { label: "思い出", icon: Images, path: "/memories", ready: false },
 ];
 

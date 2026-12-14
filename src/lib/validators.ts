@@ -141,6 +141,36 @@ export const itemSchema = z.object({
   assigneeId: z.uuid().nullable(),
 });
 
+const optionalText = (max: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label}は${max}文字以内で入力してください`)
+    .optional()
+    .transform((v) => (v ? v : null));
+
+/** キャンプ場・予約の情報 */
+export const siteSchema = z
+  .object({
+    address: optionalText(200, "住所"),
+    phone: optionalText(20, "電話番号"),
+    bookingStatus: z.enum(["not_booked", "booked", "not_needed"]),
+    bookedBy: z
+      .string()
+      .optional()
+      .transform((v) => (v ? v : null))
+      .pipe(z.uuid().nullable()),
+    bookingRef: optionalText(50, "予約番号"),
+    price: optionalText(50, "料金"),
+    siteNo: optionalText(30, "区画"),
+    checkIn: optionalText(20, "チェックイン"),
+    checkOut: optionalText(20, "チェックアウト"),
+    notes: optionalText(500, "メモ"),
+  })
+  .transform((s) =>
+    s.bookingStatus === "booked" ? s : { ...s, bookedBy: null, bookingRef: null },
+  );
+
 /** 日程の回答 1 件（送信用） */
 export const dateAnswerItemSchema = z.object({
   candidate_id: z.uuid(),
