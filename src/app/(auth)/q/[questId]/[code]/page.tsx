@@ -6,11 +6,46 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getOptionalUser } from "@/lib/auth";
 import { recruitLabel } from "@/lib/quest";
 import { formatNights, formatRange } from "@/lib/schedule";
+import { createClient as createAnonClient } from "@supabase/supabase-js";
+import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/types/database";
 import { inviteCodeSchema, uuidSchema } from "@/lib/validators";
 import { GuestJoinForm, MemberJoinForm } from "./join-forms";
 
-export const metadata: Metadata = { title: "クエストへの招待" };
+/**
+ * LINE などで共有したときのプレビュー。クエスト名とギルド名を出す
+ * （招待キーを知っている人には、ページ本体でも同じ内容を見せている）
+ */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { questId, code } = await params;
+  const id = uuidSchema.safeParse(questId);
+  const key = inviteCodeSchema.safeParse(code);
+  const fallback: Metadata = { title: "クエストへの招待" };
+  if (!id.success || !key.success) return fallback;
+
+  const { url, key: anonKey } = getSupabaseEnv();
+  const supabase = createAnonClient<Database>(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data } = await supabase.rpc("preview_quest_invite", {
+    p_quest_id: id.data,
+    p_code: key.data,
+  });
+  const quest = data?.[0];
+  if (!quest) return fallback;
+
+  const when = quest.start_date
+    ? `${formatRange(quest.start_date, quest.end_date)}（${formatNights(quest.start_date, quest.end_date)}）`
+    : "参加する人で日程を調整中";
+  const title = `「${quest.title}」への招待`;
+  const description = `ギルド「${quest.guild_name}」のキャンプ。${when}。名前を入れるだけで参加できます。`;
+  return {
+    title,
+    description,
+    openGraph: { title: `${quest.title}｜CAMP GUILD`, description },
+  };
+}
 
 type Props = PageProps<"/q/[questId]/[code]">;
 
