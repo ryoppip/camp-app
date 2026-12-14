@@ -19,10 +19,6 @@ export default function PrivacyPage() {
           Google でログインした場合は、Google
           アカウントの氏名とメールアドレス（プロフィール画像などそれ以外の情報は使いません）
         </li>
-        <li>
-          LINE の中で招待リンクを開いた場合は、LINE
-          の表示名（名前の欄に入れておくためだけに使い、保存するのは参加するときに送った名前だけです）
-        </li>
         <li>本アプリに入力した内容（ギルド、クエスト、日程の候補と回答、持ち物など）</li>
         <li>ログインの状態を保つための Cookie</li>
       </ul>
@@ -50,7 +46,6 @@ export default function PrivacyPage() {
         <li>Supabase（ログインとデータベース）</li>
         <li>Vercel（アプリの公開）</li>
         <li>Google（Google でログインする場合の認証）</li>
-        <li>LINE（LINE の中で招待リンクを開いた場合に、LINE の表示名を受け取るため）</li>
         <li>
           Cloudflare Turnstile（ログイン・登録・参加のときに、ロボットではないことを確認するため）
         </li>
