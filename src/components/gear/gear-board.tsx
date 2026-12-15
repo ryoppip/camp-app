@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
   groupByCategory,
+  isPersonal,
   ITEM_CATEGORIES,
   ITEM_KIND_LABEL,
   ITEM_TEMPLATES,
@@ -79,8 +80,10 @@ export function GearBoard({
   const ofKind = items.filter((i) => i.kind === kind);
   const shown = mineOnly ? ofKind.filter((i) => i.assigneeId === userId) : ofKind;
   const mine = items.filter((i) => i.assigneeId === userId);
-  const unassigned = ofKind.filter((i) => !i.assigneeId).length;
-  const doneCount = ofKind.filter((i) => i.isDone).length;
+  // 個人の持ち物（各自）は担当を決めないので、担当・準備済みの数には入れない
+  const shared = ofKind.filter((i) => !isPersonal(i));
+  const unassigned = shared.filter((i) => !i.assigneeId).length;
+  const doneCount = shared.filter((i) => i.isDone).length;
   const names = new Set(ofKind.map((i) => i.name));
   const templates = ITEM_TEMPLATES.filter((t) => t.kind === kind && !names.has(t.name));
 
@@ -96,11 +99,14 @@ export function GearBoard({
       category: input.category,
       name: input.name.trim(),
       quantity: input.quantity.trim() || null,
-      assigneeId: input.assigneeId,
+      assigneeId: isPersonal(input) ? null : input.assigneeId,
       isDone: false,
+      isPreset: false,
       createdBy: userId,
     };
-    run({ type: "add", item: temp }, () => addItem(questId, { ...input, kind }));
+    run({ type: "add", item: temp }, () =>
+      addItem(questId, { ...input, assigneeId: temp.assigneeId, kind }),
+    );
   };
 
   return (
@@ -129,13 +135,13 @@ export function GearBoard({
       </div>
 
       {/* 状況 */}
-      {ofKind.length > 0 && (
+      {shared.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
           <span className={unassigned > 0 ? "text-ember" : "text-forest"}>
             {unassigned > 0 ? `担当が決まっていない：${unassigned}件` : "すべて担当が決まりました"}
           </span>
           <span className="text-muted-foreground">
-            {kind === "gear" ? "準備済み" : "購入済み"} {doneCount} / {ofKind.length}
+            {kind === "gear" ? "準備済み" : "購入済み"} {doneCount} / {shared.length}
           </span>
           {mine.length > 0 && (
             <button
@@ -168,11 +174,18 @@ export function GearBoard({
         <div className="flex flex-col gap-4">
           {groupByCategory(kind, shown).map((g) => (
             <section key={g.category}>
-              <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">{g.category}</h3>
+              <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">
+                {g.category}
+                {isPersonal(g) && (
+                  <span className="ml-1.5 font-normal">それぞれが自分の分を持ってきます</span>
+                )}
+              </h3>
               <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
                 {g.items.map((item) => {
                   const temp = item.id.startsWith("temp-");
-                  const canDelete = canEdit && (item.createdBy === userId || isLeader);
+                  const personal = isPersonal(item);
+                  const canDelete =
+                    canEdit && (item.isPreset || item.createdBy === userId || isLeader);
                   return (
                     <li
                       key={item.id}
@@ -181,26 +194,35 @@ export function GearBoard({
                         temp && "opacity-60",
                       )}
                     >
-                      <button
-                        type="button"
-                        role="checkbox"
-                        aria-checked={item.isDone}
-                        aria-label={`${item.name}を${kind === "gear" ? "準備済み" : "購入済み"}にする`}
-                        disabled={!canEdit || temp}
-                        onClick={() =>
-                          run({ type: "done", id: item.id, done: !item.isDone }, () =>
-                            setItemDone(questId, item.id, !item.isDone),
-                          )
-                        }
-                        className={cn(
-                          "flex size-7 shrink-0 items-center justify-center rounded-md border-2 transition-colors",
-                          item.isDone
-                            ? "border-forest bg-forest text-paper"
-                            : "border-muted-foreground/40 bg-paper",
-                        )}
-                      >
-                        {item.isDone && <Check className="size-4" aria-hidden />}
-                      </button>
+                      {personal ? (
+                        <span
+                          aria-hidden
+                          className="flex size-7 shrink-0 items-center justify-center"
+                        >
+                          <span className="size-1.5 rounded-full bg-muted-foreground/50" />
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={item.isDone}
+                          aria-label={`${item.name}を${kind === "gear" ? "準備済み" : "購入済み"}にする`}
+                          disabled={!canEdit || temp}
+                          onClick={() =>
+                            run({ type: "done", id: item.id, done: !item.isDone }, () =>
+                              setItemDone(questId, item.id, !item.isDone),
+                            )
+                          }
+                          className={cn(
+                            "flex size-7 shrink-0 items-center justify-center rounded-md border-2 transition-colors",
+                            item.isDone
+                              ? "border-forest bg-forest text-paper"
+                              : "border-muted-foreground/40 bg-paper",
+                          )}
+                        >
+                          {item.isDone && <Check className="size-4" aria-hidden />}
+                        </button>
+                      )}
                       <div className="min-w-0 flex-1">
                         <p
                           className={cn(
@@ -216,7 +238,9 @@ export function GearBoard({
                           )}
                         </p>
                       </div>
-                      {canEdit && !temp ? (
+                      {personal ? (
+                        <span className="shrink-0 px-2 text-xs text-muted-foreground">各自</span>
+                      ) : canEdit && !temp ? (
                         <select
                           aria-label={`${item.name}の担当`}
                           value={item.assigneeId ?? ""}
@@ -285,7 +309,7 @@ export function GearBoard({
           {templates.length > 0 && (
             <div>
               <p className="mb-2 text-xs text-muted-foreground">
-                よく使うもの（タップで追加。担当はあとで決められます）
+                あると便利なもの（タップで追加。担当はあとで決められます）
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {templates.map((t) => (
@@ -331,10 +355,11 @@ function AddItemForm({
   const [quantity, setQuantity] = useState("");
   const [category, setCategory] = useState(categories[0]);
   const [assignee, setAssignee] = useState("");
+  const personal = isPersonal({ category });
 
   const submit = () => {
     if (!name.trim()) return;
-    onAdd({ category, name, quantity, assigneeId: assignee || null });
+    onAdd({ category, name, quantity, assigneeId: personal ? null : assignee || null });
     setName("");
     setQuantity("");
   };
@@ -379,11 +404,12 @@ function AddItemForm({
         </select>
         <select
           aria-label="担当"
-          value={assignee}
+          value={personal ? "" : assignee}
+          disabled={personal}
           onChange={(e) => setAssignee(e.target.value)}
-          className={cn(selectClass, "h-11 flex-1 bg-paper")}
+          className={cn(selectClass, "h-11 flex-1 bg-paper disabled:opacity-60")}
         >
-          <option value="">担当なし</option>
+          <option value="">{personal ? "各自で用意" : "担当なし"}</option>
           {members.map((m) => (
             <option key={m.userId} value={m.userId}>
               {m.userId === userId ? `${m.displayName}（自分）` : m.displayName}

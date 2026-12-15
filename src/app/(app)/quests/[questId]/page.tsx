@@ -30,7 +30,7 @@ import { getQuestSite } from "@/lib/data/sites";
 import { getMemoryNotes, getQuestPhotos } from "@/lib/data/memories";
 import type { QuestPhoto } from "@/lib/memories";
 import { BOOKING_LABEL, type BookingStatus } from "@/lib/site";
-import type { QuestItem } from "@/lib/gear";
+import { isPersonal, type QuestItem } from "@/lib/gear";
 import { acceptQuest, clearQuest, leaveQuest, setRecruiting } from "../actions";
 
 export const metadata: Metadata = { title: "クエスト" };
@@ -251,7 +251,9 @@ function GearSummary({
   userId: string;
 }) {
   const mine = items.filter((i) => i.assigneeId === userId);
-  const unassigned = items.filter((i) => !i.assigneeId).length;
+  // 個人の持ち物（各自）は担当を決めないので数えない
+  const shared = items.filter((i) => !isPersonal(i));
+  const unassigned = shared.filter((i) => !i.assigneeId).length;
   return (
     <Link
       href={`/quests/${questId}/gear`}
@@ -276,7 +278,9 @@ function GearSummary({
           <p className={cn("text-xs", unassigned > 0 ? "text-ember" : "text-forest")}>
             {unassigned > 0
               ? `担当が決まっていないもの：${unassigned}件`
-              : `全${items.length}件の担当が決まっています`}
+              : shared.length > 0
+                ? `全${shared.length}件の担当が決まっています`
+                : "各自で用意するものだけです"}
           </p>
         </div>
       )}

@@ -398,6 +398,7 @@ export type Database = {
           quantity: string | null;
           assignee_id: string | null;
           is_done: boolean;
+          is_preset: boolean;
           sort_order: number;
           created_by: string | null;
           created_at: string;
@@ -411,6 +412,7 @@ export type Database = {
           quantity?: string | null;
           assignee_id?: string | null;
           is_done?: boolean;
+          is_preset?: boolean;
           sort_order?: number;
           created_by?: string | null;
           created_at?: string;
@@ -422,6 +424,7 @@ export type Database = {
           quantity?: string | null;
           assignee_id?: string | null;
           is_done?: boolean;
+          is_preset?: boolean;
           sort_order?: number;
         };
         Relationships: [
