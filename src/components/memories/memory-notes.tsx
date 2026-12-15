@@ -96,7 +96,7 @@ function NoteForm({ questId }: { questId: string }) {
       {state.error && <FormAlert tone="error">{state.error}</FormAlert>}
       <TextAreaField
         name="body"
-        label="ひとこと"
+        label="ひとことを書く"
         placeholder="例：焚き火で焼いたマシュマロが最高だった！次は夏に川沿いへ行きたい"
         maxLength={1000}
         defaultValue={state.savedAt ? "" : state.values?.body}

@@ -33,7 +33,7 @@ export function QuestCard({
       />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold tracking-[0.3em] text-ember">
+          <p className="truncate text-[10px] font-bold tracking-[0.3em] text-ember">
             QUEST{showGuild && quest.guildName ? `・${quest.guildName}` : ""}
           </p>
           <p className="mt-1 font-heading text-lg leading-snug font-bold text-ink">{quest.title}</p>

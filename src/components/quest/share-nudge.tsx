@@ -58,7 +58,11 @@ export function ShareNudge({
           )
         }
       >
-        {kind === "answer" ? "LINEで催促" : "LINEで知らせる"}
+        {kind === "answer"
+          ? "LINEで催促"
+          : kind === "recruit"
+            ? "LINEで募集する"
+            : "LINEで知らせる"}
       </Button>
       <Button
         type="button"

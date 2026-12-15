@@ -336,8 +336,8 @@ export type VillageTent = { id: string; name: string };
 
 // テントの置き場所。焚き火（中央）からの距離 px。画面が広いほど外側まで並ぶ
 const TENT_SLOTS = [
-  { x: -135, bottom: 30, scale: 1, hide: "" },
-  { x: 135, bottom: 30, scale: 1, hide: "" },
+  { x: -125, bottom: 30, scale: 1, hide: "" },
+  { x: 125, bottom: 30, scale: 1, hide: "" },
   { x: -74, bottom: 88, scale: 0.72, hide: "" },
   { x: 74, bottom: 88, scale: 0.72, hide: "" },
   { x: -300, bottom: 44, scale: 0.95, hide: "max-md:hidden" },
@@ -674,7 +674,7 @@ function Tent({
     >
       <span
         className={cn(
-          "mb-1 max-w-[7.5rem] truncate rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium shadow-sm transition-transform group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-ember",
+          "mb-1 max-w-[6.5rem] truncate rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium shadow-sm transition-transform group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-ember",
           lit ? "bg-ink/70 text-paper" : "bg-paper/90 text-ink",
         )}
       >
