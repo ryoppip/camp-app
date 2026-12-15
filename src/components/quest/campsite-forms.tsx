@@ -5,7 +5,7 @@ import { ExternalLink, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { isNapCampUrl, NAP_CAMP_URL } from "@/lib/campsite-link";
+import { isNapCampUrl, napSearchUrl } from "@/lib/campsite-link";
 import { addCampsiteCandidate } from "@/app/(app)/quests/actions";
 
 const inputClass = "h-11 bg-card px-3 text-base placeholder:text-muted-foreground/55";
@@ -57,13 +57,13 @@ export function CampsiteInputs({
         ) : (
           <>
             <a
-              href={NAP_CAMP_URL}
+              href={napSearchUrl(name)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-0.5 font-medium text-forest underline underline-offset-4"
+              className="font-medium break-all text-forest underline underline-offset-4"
             >
-              なっぷで探す
-              <ExternalLink className="size-3" aria-hidden />
+              {name.trim() ? `「${name.trim()}」をなっぷで探す` : "なっぷで探す"}
+              <ExternalLink className="ml-0.5 inline size-3 align-[-1px]" aria-hidden />
             </a>
             と、見つけたキャンプ場のページの URL をここに貼れます。
           </>
