@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { Check, ExternalLink, MapPin, Swords, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, MapPin, Swords, Trash2 } from "lucide-react";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { FormAlert } from "@/components/form/form-parts";
 import { ActionButton } from "@/components/quest/action-button";
@@ -289,15 +289,24 @@ function CandidateResults({ quest, view }: { quest: QuestDetail; view: ScheduleV
             </details>
 
             {c.startDate && tally.yes.length + tally.maybe.length > 0 && (
-              <div className="mt-4 border-t border-border pt-3">
-                <p className="mb-2 text-xs font-medium text-muted-foreground">日ごとの集計</p>
-                <AvailabilityCalendar
-                  label={c.label}
-                  days={dayAvailability(c, memberIds, view.responses)}
-                  memberCount={quest.members.length}
-                  nameOf={name}
-                />
-              </div>
+              // 日ごとの集計は最初は閉じておき、押すと開く
+              <details className="group/days mt-4 border-t border-border pt-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-1 text-xs font-medium text-ink [&::-webkit-details-marker]:hidden">
+                  <span>日ごとの集計を見る</span>
+                  <ChevronDown
+                    className="size-4 text-muted-foreground transition-transform group-open/days:rotate-180"
+                    aria-hidden
+                  />
+                </summary>
+                <div className="mt-2">
+                  <AvailabilityCalendar
+                    label={c.label}
+                    days={dayAvailability(c, memberIds, view.responses)}
+                    memberCount={quest.members.length}
+                    nameOf={name}
+                  />
+                </div>
+              </details>
             )}
           </li>
         );
