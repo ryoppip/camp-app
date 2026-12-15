@@ -245,12 +245,6 @@
 
 /* クエストの回答・参加の演出 */
 @layer utilities {
-  .qg-card-next {
-    animation: qg-card-next 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  .qg-card-prev {
-    animation: qg-card-prev 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
   .qg-pop {
     animation: qg-pop 0.32s ease-out;
   }
@@ -272,14 +266,6 @@
   }
 }
 
-@keyframes qg-card-next {
-  from { transform: translateX(32px); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-}
-@keyframes qg-card-prev {
-  from { transform: translateX(-32px); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-}
 @keyframes qg-pop {
   0% { transform: scale(1); }
   40% { transform: scale(1.14); }
@@ -309,7 +295,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qg-card-next, .qg-card-prev, .qg-pop, .qg-poster, .qg-rise, .qg-fade {
+  .qg-pop, .qg-poster, .qg-rise, .qg-fade {
     animation: none;
   }
   .qg-stamp { animation-duration: 0.01s; }
