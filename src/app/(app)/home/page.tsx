@@ -114,7 +114,7 @@ async function ActiveQuests() {
         受注中のクエスト
       </h2>
       {quests.length > 0 ? (
-        <ul className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        <ul className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           {quests.map((q) => (
             <li key={q.id}>
               <QuestCard quest={q} showGuild />
