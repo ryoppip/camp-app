@@ -689,6 +689,10 @@ export type Database = {
           is_quest_member: boolean;
         }[];
       };
+      preview_quest_invite_campsites: {
+        Args: { p_quest_id: string; p_code: string };
+        Returns: { id: string; name: string; url: string | null }[];
+      };
       preview_guild_by_code: {
         Args: { p_code: string };
         Returns: {

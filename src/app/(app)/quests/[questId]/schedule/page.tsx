@@ -88,7 +88,7 @@ async function ScheduleContent({ params, searchParams }: Props) {
       {query.joined && (
         <div className="mb-6">
           <FormAlert tone="success">
-            参加しました。下で回答を選んで、最後に「回答を送信」を押してください。
+            クエストに参加しました！ 候補ごとに答えて、最後に「回答を送信」を押してください。
           </FormAlert>
         </div>
       )}
@@ -100,7 +100,7 @@ async function ScheduleContent({ params, searchParams }: Props) {
           title="あなたの回答"
           description={
             polling
-              ? "期間ごとに ◎ 参加できる / △ 予定次第 / × 参加できない を選び、◎△ の期間に行けない日があればカレンダーでタップしてください。"
+              ? "候補ごとに ◎ 参加できる / △ 予定次第 / × 参加できない を選びます。◎△ のときは、行けない日もタップで選べます。"
               : undefined
           }
         >

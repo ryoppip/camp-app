@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getOptionalUser } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 import { recruitLabel } from "@/lib/quest";
 import { formatNights, formatRange } from "@/lib/schedule";
 import { createClient as createAnonClient } from "@supabase/supabase-js";
@@ -75,13 +76,17 @@ async function InviteContent({ params, searchParams }: Props) {
   const key = inviteCodeSchema.safeParse(code);
 
   const supabase = await createClient();
-  const [user, preview] = await Promise.all([
+  const valid = id.success && key.success;
+  const [user, preview, campsiteRows] = await Promise.all([
     getOptionalUser(),
-    id.success && key.success
-      ? supabase.rpc("preview_quest_invite", { p_quest_id: id.data, p_code: key.data })
+    valid ? supabase.rpc("preview_quest_invite", { p_quest_id: id.data, p_code: key.data }) : null,
+    // キャンプ場のアンケート中なら、候補を見せて参加と一緒に選んでもらう
+    valid
+      ? supabase.rpc("preview_quest_invite_campsites", { p_quest_id: id.data, p_code: key.data })
       : null,
   ]);
   const quest = preview?.data?.[0];
+  const campsites = campsiteRows?.data ?? [];
   const inviteKey = key.success ? key.data : "";
 
   if (!quest) {
@@ -126,7 +131,24 @@ async function InviteContent({ params, searchParams }: Props) {
         </h1>
       </div>
 
-      <article className="rounded-lg border border-[#e2d6bf] bg-[#fffaf0] px-5 py-4">
+      <article className="qg-poster relative rounded-lg border border-[#e2d6bf] bg-[#fffaf0] px-5 pt-4 pb-5 shadow-[0_2px_0_#e2d6bf,0_12px_28px_-16px_rgba(60,45,20,0.45)]">
+        {/* 掲示板に留めるピン */}
+        <span
+          aria-hidden
+          className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rounded-full bg-ember shadow-[0_1px_1px_rgba(0,0,0,0.25)]"
+        />
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <p className="text-[10px] font-bold tracking-[0.3em] text-ember">QUEST REQUEST</p>
+          <span
+            className={cn(
+              "qg-stamp shrink-0 rounded-md border-2 px-2 py-0.5 font-heading text-sm font-bold",
+              open ? "border-ember text-ember" : "border-muted-foreground text-muted-foreground",
+            )}
+            style={{ animationDelay: "0.55s" }}
+          >
+            {label}
+          </span>
+        </div>
         <dl className="grid grid-cols-[4.5rem_1fr] gap-x-3 gap-y-2.5 text-sm">
           <dt className="text-xs leading-5 text-muted-foreground">依頼主</dt>
           <dd className="text-ink">{quest.leader_name ?? "—"}</dd>
@@ -168,6 +190,7 @@ async function InviteContent({ params, searchParams }: Props) {
             code={inviteKey}
             to={to}
             submitLabel={submitLabel}
+            campsites={campsites}
           />
         </div>
       ) : (
@@ -177,6 +200,7 @@ async function InviteContent({ params, searchParams }: Props) {
             code={inviteKey}
             to={to}
             submitLabel={submitLabel}
+            campsites={campsites}
           />
           <p className="text-center text-sm text-muted-foreground">
             CAMP GUILD のアカウントがある人は{" "}

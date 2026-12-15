@@ -58,6 +58,18 @@ async function join(questId: string, code: string): Promise<string | null> {
   return null;
 }
 
+/** 招待画面で選んだキャンプ場に投票する（参加したあと）。うまくいかなくても参加はできているので止めない */
+async function voteCampsite(questId: string, formData: FormData) {
+  const campsiteId = uuidSchema.safeParse(formData.get("campsiteId"));
+  if (!campsiteId.success) return;
+  const supabase = await createClient();
+  await supabase.rpc("submit_quest_answers", {
+    p_quest_id: questId,
+    p_dates: null,
+    p_campsite_id: campsiteId.data,
+  });
+}
+
 /** ログインしていない人：名前を入れてゲストとして参加する */
 export async function joinQuestAsGuest(
   rawQuestId: string,
@@ -107,6 +119,7 @@ export async function joinQuestAsGuest(
 
   const joinError = await join(invite.questId, invite.code);
   if (joinError) return { error: joinError, values };
+  await voteCampsite(invite.questId, formData);
   redirect(await destination(invite.questId, to));
 }
 
@@ -114,7 +127,9 @@ export async function joinQuestAsGuest(
 export async function joinQuestAsMember(
   rawQuestId: string,
   rawCode: string,
-  to?: string,
+  to: string | undefined,
+  _prev: FormState,
+  formData: FormData,
 ): Promise<FormState> {
   // ゲストも、LINE で届いた別のクエストのリンクからなら参加できる
   await getCurrentUser();
@@ -122,5 +137,6 @@ export async function joinQuestAsMember(
   if (!invite) return { error: "リンクが正しくありません" };
   const joinError = await join(invite.questId, invite.code);
   if (joinError) return { error: joinError };
+  await voteCampsite(invite.questId, formData);
   redirect(await destination(invite.questId, to));
 }
