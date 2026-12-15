@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { MemoryNotes } from "@/components/memories/memory-notes";
 import { PhotoGallery } from "@/components/memories/photo-gallery";
 import { PhotoUploader } from "@/components/memories/photo-uploader";
+import { SlideshowButton } from "@/components/memories/slideshow";
 import { QuestHeader } from "@/components/quest/quest-header";
 import { QuestSkeleton } from "@/components/quest/quest-skeleton";
 import { getCurrentUser } from "@/lib/auth";
@@ -44,6 +45,9 @@ async function MemoriesContent({ params }: { params: Props["params"] }) {
   // 思い出は、クリアした後も参加した人が残せる
   const canWrite = Boolean(quest.me);
   const nameOf = Object.fromEntries(quest.members.map((m) => [m.userId, m.displayName]));
+  const dates = quest.startDate
+    ? `${formatDecided(quest.startDate, quest.endDate)}・${formatNights(quest.startDate, quest.endDate)}`
+    : "日程は調整中";
 
   return (
     <>
@@ -55,14 +59,21 @@ async function MemoriesContent({ params }: { params: Props["params"] }) {
         </p>
         <p className="mt-1 font-heading text-xl leading-snug font-bold">{quest.title}</p>
         <p className="mt-1 text-sm text-paper/80">
-          {quest.startDate
-            ? `${formatDecided(quest.startDate, quest.endDate)}・${formatNights(quest.startDate, quest.endDate)}`
-            : "日程は調整中"}
-          ・参加 {quest.members.length}人
+          {dates}・参加 {quest.members.length}人
         </p>
         <p className="mt-3 text-xs text-paper/70">
           写真 {photos.length}枚・ひとこと {notes.length}件
         </p>
+        {photos.length > 0 && (
+          <SlideshowButton
+            title={quest.title}
+            dates={dates}
+            members={quest.members.map((m) => m.displayName)}
+            photos={photos}
+            notes={notes}
+            nameOf={nameOf}
+          />
+        )}
       </div>
 
       <Section title={`写真　${photos.length}枚`}>

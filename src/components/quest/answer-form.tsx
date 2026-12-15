@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
-import { Loader2, MapPin, Send } from "lucide-react";
+import { Check, ExternalLink, Loader2, MapPin, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { isNapCampUrl } from "@/lib/campsite-link";
+import { isNapCampUrl, napSearchUrl } from "@/lib/campsite-link";
 import { cn } from "@/lib/utils";
 import { ANSWER_LABEL, daysBetween, formatDay, isDayOff, type DateAnswer } from "@/lib/schedule";
 import { submitAnswers } from "@/app/(app)/quests/actions";
@@ -363,7 +363,7 @@ export function CampsiteChoices({
           <div
             key={c.id}
             className={cn(
-              "flex items-center gap-3 rounded-xl border-2 px-3 py-3 transition-all",
+              "overflow-hidden rounded-xl border-2 transition-all",
               on
                 ? "border-forest bg-forest-soft/70 shadow-[0_6px_16px_-10px_rgba(47,74,58,0.8)]"
                 : "border-border bg-card",
@@ -374,7 +374,7 @@ export function CampsiteChoices({
               role="radio"
               aria-checked={on}
               onClick={() => onSelect(on ? null : c.id)}
-              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+              className="flex w-full min-w-0 items-center gap-3 px-3 py-3 text-left"
             >
               <span
                 key={String(on)}
@@ -384,22 +384,36 @@ export function CampsiteChoices({
                   on ? "qg-pop bg-forest text-paper" : "bg-muted text-muted-foreground",
                 )}
               >
-                <MapPin className="size-4" />
+                {on ? <Check className="size-4" /> : <MapPin className="size-4" />}
               </span>
               <span className="min-w-0 flex-1 text-sm font-medium break-normal text-ink">
                 {c.name}
               </span>
-            </button>
-            {c.url && (
-              <a
-                href={c.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="shrink-0 text-xs text-forest underline underline-offset-4"
+              <span
+                className={cn(
+                  "shrink-0 rounded-full px-2 py-0.5 text-[11px]",
+                  on ? "bg-forest text-paper" : "text-muted-foreground",
+                )}
               >
-                {isNapCampUrl(c.url) ? "なっぷ" : "サイト"}
-              </a>
-            )}
+                {on ? "選択中" : "選ぶ"}
+              </span>
+            </button>
+            {/* 詳細はなっぷ（またはキャンプ場のサイト）で見る。URL がなければ名前でなっぷを検索する */}
+            <a
+              href={c.url ?? napSearchUrl(c.name)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-2 border-t border-dashed border-border/80 bg-paper/50 px-3 py-2 text-xs font-medium text-forest hover:bg-forest-soft/50"
+            >
+              <span>
+                {c.url
+                  ? isNapCampUrl(c.url)
+                    ? "なっぷで詳細・写真・空きを見る"
+                    : "キャンプ場のサイトで詳細を見る"
+                  : "なっぷで探して詳細を見る"}
+              </span>
+              <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+            </a>
           </div>
         );
       })}

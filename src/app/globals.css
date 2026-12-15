@@ -294,8 +294,26 @@
   100% { transform: translate(var(--qg-dx, 0px), var(--qg-dy, -120px)) scale(0.3); opacity: 0; }
 }
 
+/* 思い出のスライドショー：写真をゆっくり寄せたり流したりする（Ken Burns） */
+.ss-kb-0 { animation: ss-kb-0 var(--ss-d, 5s) ease-out both; }
+.ss-kb-1 { animation: ss-kb-1 var(--ss-d, 5s) ease-out both; }
+.ss-kb-2 { animation: ss-kb-2 var(--ss-d, 5s) ease-out both; }
+.ss-kb-3 { animation: ss-kb-3 var(--ss-d, 5s) ease-out both; }
+.ss-progress { animation: ss-progress var(--ss-d, 5s) linear both; }
+.ss-text-in { animation: ss-text-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes ss-kb-0 { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.14) translate(-2%, -2%); } }
+@keyframes ss-kb-1 { from { transform: scale(1.14) translate(2%, 2%); } to { transform: scale(1) translate(0, 0); } }
+@keyframes ss-kb-2 { from { transform: scale(1.1) translate(-3%, 0); } to { transform: scale(1.1) translate(3%, 0); } }
+@keyframes ss-kb-3 { from { transform: scale(1.04) translate(0, 3%); } to { transform: scale(1.16) translate(0, -2%); } }
+@keyframes ss-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ss-text-in {
+  from { transform: translateY(16px); opacity: 0; letter-spacing: 0.3em; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .qg-pop, .qg-poster, .qg-rise, .qg-fade {
+  .qg-pop, .qg-poster, .qg-rise, .qg-fade,
+  .ss-kb-0, .ss-kb-1, .ss-kb-2, .ss-kb-3, .ss-text-in {
     animation: none;
   }
   .qg-stamp { animation-duration: 0.01s; }
