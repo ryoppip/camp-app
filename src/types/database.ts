@@ -388,6 +388,49 @@ export type Database = {
           },
         ];
       };
+      quest_item_assignees: {
+        Row: {
+          item_id: string;
+          user_id: string;
+          quest_id: string;
+          created_at: string;
+        };
+        Insert: {
+          item_id: string;
+          user_id: string;
+          quest_id?: string;
+          created_at?: string;
+        };
+        Update: {
+          item_id?: string;
+          user_id?: string;
+          quest_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quest_item_assignees_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "quest_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quest_item_assignees_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quest_item_assignees_quest_id_fkey";
+            columns: ["quest_id"];
+            isOneToOne: false;
+            referencedRelation: "quests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       quest_items: {
         Row: {
           id: string;

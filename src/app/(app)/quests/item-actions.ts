@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { isPersonal } from "@/lib/gear";
 import { itemSchema, uuidSchema } from "@/lib/validators";
 import type { ActionResult } from "./actions";
 
@@ -21,7 +22,7 @@ function refresh(questId: string) {
   revalidatePath(`/quests/${questId}`, "layout");
 }
 
-/** 持ち物・買い出しを追加する */
+/** 持ち物・買い出しを追加する（担当は 1 人まで一緒に付けられる） */
 export async function addItem(
   questId: string,
   input: {
@@ -38,59 +39,58 @@ export async function addItem(
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "入力を確認してください");
 
   const supabase = await createClient();
-  const { error } = await supabase.from("quest_items").insert({
-    quest_id: questId,
-    kind: parsed.data.kind,
-    category: parsed.data.category,
-    name: parsed.data.name,
-    quantity: parsed.data.quantity,
-    assignee_id: parsed.data.assigneeId,
-  });
+  const { data, error } = await supabase
+    .from("quest_items")
+    .insert({
+      quest_id: questId,
+      kind: parsed.data.kind,
+      category: parsed.data.category,
+      name: parsed.data.name,
+      quantity: parsed.data.quantity,
+    })
+    .select("id")
+    .single();
   if (error) return fail(errorMessage(error.message, "追加できませんでした"));
+  if (parsed.data.assigneeId && !isPersonal(parsed.data)) {
+    const { error: assignError } = await supabase
+      .from("quest_item_assignees")
+      .insert({ item_id: data.id, user_id: parsed.data.assigneeId });
+    if (assignError) {
+      refresh(questId);
+      return fail(errorMessage(assignError.message, "追加しましたが、担当を付けられませんでした"));
+    }
+  }
   refresh(questId);
   return { ok: true };
 }
 
-/** 担当者を変える（null で担当なし） */
+/** 担当を付ける・外す（受注した人なら誰でも、自分以外も） */
 export async function setItemAssignee(
   questId: string,
   itemId: string,
-  assigneeId: string | null,
+  userId: string,
+  on: boolean,
 ): Promise<ActionResult> {
   await getCurrentUser();
-  if (!isUuid(questId, itemId) || (assigneeId !== null && !isUuid(assigneeId))) {
-    return fail("見つかりません");
+  if (!isUuid(questId, itemId, userId)) return fail("見つかりません");
+  const supabase = await createClient();
+  if (on) {
+    const { error } = await supabase
+      .from("quest_item_assignees")
+      .insert({ item_id: itemId, user_id: userId });
+    // すでに担当になっていた（同時に押された）ときはそのままでよい
+    if (error && error.code !== "23505") {
+      return fail(errorMessage(error.message, "担当を付けられませんでした"));
+    }
+  } else {
+    const { error } = await supabase
+      .from("quest_item_assignees")
+      .delete()
+      .eq("item_id", itemId)
+      .eq("user_id", userId)
+      .eq("quest_id", questId);
+    if (error) return fail(errorMessage(error.message, "担当を外せませんでした"));
   }
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("quest_items")
-    .update({ assignee_id: assigneeId })
-    .eq("id", itemId)
-    .eq("quest_id", questId)
-    .select("id");
-  if (error) return fail(errorMessage(error.message, "担当を変えられませんでした"));
-  if (data.length === 0) return fail("変更できるのは、このクエストに参加している人だけです");
-  refresh(questId);
-  return { ok: true };
-}
-
-/** 準備済み・購入済みのチェック */
-export async function setItemDone(
-  questId: string,
-  itemId: string,
-  done: boolean,
-): Promise<ActionResult> {
-  await getCurrentUser();
-  if (!isUuid(questId, itemId)) return fail("見つかりません");
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("quest_items")
-    .update({ is_done: done })
-    .eq("id", itemId)
-    .eq("quest_id", questId)
-    .select("id");
-  if (error) return fail(errorMessage(error.message, "更新できませんでした"));
-  if (data.length === 0) return fail("変更できるのは、このクエストに参加している人だけです");
   refresh(questId);
   return { ok: true };
 }

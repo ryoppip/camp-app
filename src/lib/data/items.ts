@@ -8,7 +8,9 @@ export const getQuestItems = cache(async (questId: string): Promise<QuestItem[]>
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("quest_items")
-    .select("id, kind, category, name, quantity, assignee_id, is_done, is_preset, created_by")
+    .select(
+      "id, kind, category, name, quantity, is_preset, created_by, quest_item_assignees(user_id, created_at)",
+    )
     .eq("quest_id", questId)
     .order("sort_order")
     .order("created_at");
@@ -19,8 +21,10 @@ export const getQuestItems = cache(async (questId: string): Promise<QuestItem[]>
     category: r.category,
     name: r.name,
     quantity: r.quantity,
-    assigneeId: r.assignee_id,
-    isDone: r.is_done,
+    // 担当になった順
+    assigneeIds: [...r.quest_item_assignees]
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((a) => a.user_id),
     isPreset: r.is_preset,
     createdBy: r.created_by,
   }));

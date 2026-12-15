@@ -42,7 +42,7 @@ async function GearContent({ params, searchParams }: Props) {
       )}
       <p className="mb-5 text-sm leading-relaxed text-muted-foreground">
         {canEdit
-          ? "誰が何を持っていくか、何を買うかを決めましょう。担当を選ぶと全員に見えます。準備できたらチェックを付けてください。"
+          ? "誰が何を持っていくか、何を買うかを決めましょう。担当は何人でも選べて、全員に見えます。"
           : quest.status === "cleared"
             ? "このクエストはクリア済みです。"
             : "見るだけできます。追加や担当決めは、このクエストを受注した人ができます。"}

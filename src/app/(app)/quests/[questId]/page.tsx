@@ -250,10 +250,10 @@ function GearSummary({
   items: QuestItem[];
   userId: string;
 }) {
-  const mine = items.filter((i) => i.assigneeId === userId);
+  const mine = items.filter((i) => i.assigneeIds.includes(userId));
   // 個人の持ち物（各自）は担当を決めないので数えない
   const shared = items.filter((i) => !isPersonal(i));
-  const unassigned = shared.filter((i) => !i.assigneeId).length;
+  const unassigned = shared.filter((i) => i.assigneeIds.length === 0).length;
   return (
     <Link
       href={`/quests/${questId}/gear`}
@@ -269,7 +269,7 @@ function GearSummary({
             あなたの担当：
             {mine.length > 0 ? (
               <span className="font-medium">
-                {mine.map((i) => (i.isDone ? `${i.name}✓` : i.name)).join("、")}
+                {mine.map((i) => i.name).join("、")}
               </span>
             ) : (
               <span className="text-muted-foreground">なし</span>

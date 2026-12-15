@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,14 +15,13 @@ import {
   type ItemKind,
   type QuestItem,
 } from "@/lib/gear";
-import { addItem, deleteItem, setItemAssignee, setItemDone } from "@/app/(app)/quests/item-actions";
+import { addItem, deleteItem, setItemAssignee } from "@/app/(app)/quests/item-actions";
 
 type Member = { userId: string; displayName: string };
 
 type Change =
   | { type: "add"; item: QuestItem }
-  | { type: "assign"; id: string; assigneeId: string | null }
-  | { type: "done"; id: string; done: boolean }
+  | { type: "assign"; id: string; userId: string; on: boolean }
   | { type: "delete"; id: string };
 
 function apply(items: QuestItem[], c: Change): QuestItem[] {
@@ -31,12 +30,15 @@ function apply(items: QuestItem[], c: Change): QuestItem[] {
       return [...items, c.item];
     case "assign":
       return items.map((i) =>
-        i.id === c.id
-          ? { ...i, assigneeId: c.assigneeId, isDone: c.assigneeId ? false : i.isDone }
-          : i,
+        i.id !== c.id
+          ? i
+          : {
+              ...i,
+              assigneeIds: c.on
+                ? [...i.assigneeIds.filter((u) => u !== c.userId), c.userId]
+                : i.assigneeIds.filter((u) => u !== c.userId),
+            },
       );
-    case "done":
-      return items.map((i) => (i.id === c.id ? { ...i, isDone: c.done } : i));
     case "delete":
       return items.filter((i) => i.id !== c.id);
   }
@@ -45,7 +47,10 @@ function apply(items: QuestItem[], c: Change): QuestItem[] {
 const selectClass =
   "h-9 rounded-lg border border-border bg-card px-2 text-sm text-ink focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
 
-/** 持ち物・買い出しのリスト。受注した人は追加・担当決め・チェックができる */
+/**
+ * 持ち物・買い出しのリスト。受注した人は追加・担当決めができる。
+ * 左のチェックは「担当が決まった印」。押すと自分を担当に入れる・外す。担当は何人でも付けられる
+ */
 export function GearBoard({
   questId,
   items: serverItems,
@@ -66,8 +71,10 @@ export function GearBoard({
   const [, startTransition] = useTransition();
   const [kind, setKind] = useState<ItemKind>("gear");
   const [mineOnly, setMineOnly] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
-  const nameOf = (id: string) => members.find((m) => m.userId === id)?.displayName ?? "（不参加）";
+  const nameOf = (id: string) =>
+    id === userId ? "自分" : (members.find((m) => m.userId === id)?.displayName ?? "（不参加）");
 
   const run = (optimistic: Change, action: () => Promise<{ ok: boolean; error?: string }>) => {
     startTransition(async () => {
@@ -77,13 +84,26 @@ export function GearBoard({
     });
   };
 
+  // 担当の表示：2人までは名前、3人からは「たろ ほか2人」
+  const assigneeLabel = (item: QuestItem) => {
+    const ids = item.assigneeIds;
+    return ids.length <= 2
+      ? ids.map(nameOf).join("、")
+      : `${nameOf(ids[0])} ほか${ids.length - 1}人`;
+  };
+
+  const assign = (item: QuestItem, who: string, on: boolean) =>
+    run({ type: "assign", id: item.id, userId: who, on }, () =>
+      setItemAssignee(questId, item.id, who, on),
+    );
+
   const ofKind = items.filter((i) => i.kind === kind);
-  const shown = mineOnly ? ofKind.filter((i) => i.assigneeId === userId) : ofKind;
-  const mine = items.filter((i) => i.assigneeId === userId);
-  // 個人の持ち物（各自）は担当を決めないので、担当・準備済みの数には入れない
+  const shown = mineOnly ? ofKind.filter((i) => i.assigneeIds.includes(userId)) : ofKind;
+  const mine = items.filter((i) => i.assigneeIds.includes(userId));
+  // 個人の持ち物（各自）は担当を決めないので数えない
   const shared = ofKind.filter((i) => !isPersonal(i));
-  const unassigned = shared.filter((i) => !i.assigneeId).length;
-  const doneCount = shared.filter((i) => i.isDone).length;
+  const assignedCount = shared.filter((i) => i.assigneeIds.length > 0).length;
+  const unassigned = shared.length - assignedCount;
   const names = new Set(ofKind.map((i) => i.name));
   const templates = ITEM_TEMPLATES.filter((t) => t.kind === kind && !names.has(t.name));
 
@@ -93,20 +113,18 @@ export function GearBoard({
     quantity: string;
     assigneeId: string | null;
   }) => {
+    const assigneeId = isPersonal(input) ? null : input.assigneeId;
     const temp: QuestItem = {
       id: `temp-${Date.now()}-${Math.random()}`,
       kind,
       category: input.category,
       name: input.name.trim(),
       quantity: input.quantity.trim() || null,
-      assigneeId: isPersonal(input) ? null : input.assigneeId,
-      isDone: false,
+      assigneeIds: assigneeId ? [assigneeId] : [],
       isPreset: false,
       createdBy: userId,
     };
-    run({ type: "add", item: temp }, () =>
-      addItem(questId, { ...input, assigneeId: temp.assigneeId, kind }),
-    );
+    run({ type: "add", item: temp }, () => addItem(questId, { ...input, assigneeId, kind }));
   };
 
   return (
@@ -121,7 +139,10 @@ export function GearBoard({
               type="button"
               role="tab"
               aria-selected={kind === k}
-              onClick={() => setKind(k)}
+              onClick={() => {
+                setKind(k);
+                setOpenId(null);
+              }}
               className={cn(
                 "h-10 rounded-lg text-sm transition-colors",
                 kind === k ? "bg-card font-medium text-ink shadow-sm" : "text-muted-foreground",
@@ -136,27 +157,36 @@ export function GearBoard({
 
       {/* 状況 */}
       {shared.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-          <span className={unassigned > 0 ? "text-ember" : "text-forest"}>
-            {unassigned > 0 ? `担当が決まっていない：${unassigned}件` : "すべて担当が決まりました"}
-          </span>
-          <span className="text-muted-foreground">
-            {kind === "gear" ? "準備済み" : "購入済み"} {doneCount} / {shared.length}
-          </span>
-          {mine.length > 0 && (
-            <button
-              type="button"
-              aria-pressed={mineOnly}
-              onClick={() => setMineOnly(!mineOnly)}
-              className={cn(
-                "ml-auto h-8 rounded-full border px-3",
-                mineOnly
-                  ? "border-forest bg-forest text-paper"
-                  : "border-border bg-card text-ink hover:border-forest/50",
-              )}
-            >
-              自分の担当だけ
-            </button>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+            <span className={unassigned > 0 ? "text-ember" : "text-forest"}>
+              {unassigned > 0
+                ? `担当が決まっていない：${unassigned}件`
+                : "すべて担当が決まりました"}
+            </span>
+            <span className="text-muted-foreground">
+              担当決定 {assignedCount} / {shared.length}
+            </span>
+            {mine.length > 0 && (
+              <button
+                type="button"
+                aria-pressed={mineOnly}
+                onClick={() => setMineOnly(!mineOnly)}
+                className={cn(
+                  "ml-auto h-8 rounded-full border px-3",
+                  mineOnly
+                    ? "border-forest bg-forest text-paper"
+                    : "border-border bg-card text-ink hover:border-forest/50",
+                )}
+              >
+                自分の担当だけ
+              </button>
+            )}
+          </div>
+          {canEdit && (
+            <p className="text-xs text-muted-foreground">
+              チェックを押すと自分が持っていく担当になります。担当の名前を押すと、ほかの人も選べます（何人でも）。
+            </p>
           )}
         </div>
       )}
@@ -184,52 +214,44 @@ export function GearBoard({
                 {g.items.map((item) => {
                   const temp = item.id.startsWith("temp-");
                   const personal = isPersonal(item);
+                  const assigned = item.assigneeIds.length > 0;
+                  const isMine = item.assigneeIds.includes(userId);
+                  const open = openId === item.id && canEdit && !temp && !personal;
                   const canDelete =
                     canEdit && (item.isPreset || item.createdBy === userId || isLeader);
                   return (
-                    <li
-                      key={item.id}
-                      className={cn(
-                        "flex items-center gap-2 py-2 pr-1.5 pl-3",
-                        temp && "opacity-60",
-                      )}
-                    >
-                      {personal ? (
-                        <span
-                          aria-hidden
-                          className="flex size-7 shrink-0 items-center justify-center"
-                        >
-                          <span className="size-1.5 rounded-full bg-muted-foreground/50" />
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          role="checkbox"
-                          aria-checked={item.isDone}
-                          aria-label={`${item.name}を${kind === "gear" ? "準備済み" : "購入済み"}にする`}
-                          disabled={!canEdit || temp}
-                          onClick={() =>
-                            run({ type: "done", id: item.id, done: !item.isDone }, () =>
-                              setItemDone(questId, item.id, !item.isDone),
-                            )
-                          }
-                          className={cn(
-                            "flex size-7 shrink-0 items-center justify-center rounded-md border-2 transition-colors",
-                            item.isDone
-                              ? "border-forest bg-forest text-paper"
-                              : "border-muted-foreground/40 bg-paper",
-                          )}
-                        >
-                          {item.isDone && <Check className="size-4" aria-hidden />}
-                        </button>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={cn(
-                            "truncate text-sm text-ink",
-                            item.isDone && "text-muted-foreground line-through",
-                          )}
-                        >
+                    <li key={item.id} className={cn(temp && "opacity-60")}>
+                      <div className="flex items-center gap-2 py-2 pr-1.5 pl-3">
+                        {personal ? (
+                          <span
+                            aria-hidden
+                            className="flex size-7 shrink-0 items-center justify-center"
+                          >
+                            <span className="size-1.5 rounded-full bg-muted-foreground/50" />
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={assigned}
+                            aria-label={
+                              isMine
+                                ? `${item.name}の担当から自分を外す`
+                                : `${item.name}を自分が持っていく`
+                            }
+                            disabled={!canEdit || temp}
+                            onClick={() => assign(item, userId, !isMine)}
+                            className={cn(
+                              "flex size-7 shrink-0 items-center justify-center rounded-md border-2 transition-colors",
+                              assigned
+                                ? "border-forest bg-forest text-paper"
+                                : "border-muted-foreground/40 bg-paper",
+                            )}
+                          >
+                            {assigned && <Check className="size-4" aria-hidden />}
+                          </button>
+                        )}
+                        <p className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug break-normal text-ink">
                           {item.name}
                           {item.quantity && (
                             <span className="ml-1.5 text-xs text-muted-foreground">
@@ -237,62 +259,98 @@ export function GearBoard({
                             </span>
                           )}
                         </p>
+                        {personal ? (
+                          <span className="shrink-0 px-2 text-xs text-muted-foreground">各自</span>
+                        ) : canEdit && !temp ? (
+                          <button
+                            type="button"
+                            aria-expanded={open}
+                            aria-label={`${item.name}の担当を選ぶ`}
+                            onClick={() => setOpenId(open ? null : item.id)}
+                            className={cn(
+                              "flex h-9 max-w-[8.5rem] shrink-0 items-center gap-1 rounded-lg border px-2 text-sm",
+                              assigned
+                                ? "border-border bg-card text-ink"
+                                : "border-ember/40 bg-card text-ember",
+                            )}
+                          >
+                            <span className="truncate">
+                              {assigned ? assigneeLabel(item) : "担当なし"}
+                            </span>
+                            <ChevronDown
+                              className={cn(
+                                "size-3.5 shrink-0 opacity-60 transition-transform",
+                                open && "rotate-180",
+                              )}
+                              aria-hidden
+                            />
+                          </button>
+                        ) : (
+                          <span
+                            className={cn(
+                              "max-w-[8.5rem] truncate text-xs",
+                              assigned ? "text-ink" : "text-ember",
+                            )}
+                          >
+                            {assigned ? assigneeLabel(item) : "担当なし"}
+                          </span>
+                        )}
+                        {canDelete && !temp ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`${item.name}を削除`}
+                            className="text-muted-foreground"
+                            onClick={() => {
+                              if (
+                                !window.confirm(`「${item.name}」を削除します。よろしいですか？`)
+                              ) {
+                                return;
+                              }
+                              run({ type: "delete", id: item.id }, () =>
+                                deleteItem(questId, item.id),
+                              );
+                            }}
+                          >
+                            <Trash2 aria-hidden />
+                          </Button>
+                        ) : (
+                          canEdit && <span className="w-9 shrink-0" aria-hidden />
+                        )}
                       </div>
-                      {personal ? (
-                        <span className="shrink-0 px-2 text-xs text-muted-foreground">各自</span>
-                      ) : canEdit && !temp ? (
-                        <select
-                          aria-label={`${item.name}の担当`}
-                          value={item.assigneeId ?? ""}
-                          onChange={(e) => {
-                            const v = e.target.value || null;
-                            run({ type: "assign", id: item.id, assigneeId: v }, () =>
-                              setItemAssignee(questId, item.id, v),
+
+                      {/* 担当を選ぶ（何人でも） */}
+                      {open && (
+                        <div className="flex flex-wrap gap-1.5 border-t border-border bg-paper/60 px-3 py-2.5">
+                          {members.map((m) => {
+                            const on = item.assigneeIds.includes(m.userId);
+                            return (
+                              <button
+                                key={m.userId}
+                                type="button"
+                                aria-pressed={on}
+                                onClick={() => assign(item, m.userId, !on)}
+                                className={cn(
+                                  "flex h-9 items-center gap-1 rounded-full border px-3 text-sm transition-colors",
+                                  on
+                                    ? "border-forest bg-forest text-paper"
+                                    : "border-border bg-card text-ink hover:border-forest/50",
+                                )}
+                              >
+                                {on && <Check className="size-3.5" aria-hidden />}
+                                {m.userId === userId ? `${m.displayName}（自分）` : m.displayName}
+                              </button>
                             );
-                          }}
-                          className={cn(
-                            selectClass,
-                            "max-w-[7.5rem]",
-                            !item.assigneeId && "border-ember/40 text-ember",
-                          )}
-                        >
-                          <option value="">担当なし</option>
-                          {members.map((m) => (
-                            <option key={m.userId} value={m.userId}>
-                              {m.userId === userId ? "自分" : m.displayName}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span
-                          className={cn(
-                            "max-w-[7.5rem] truncate text-xs",
-                            item.assigneeId ? "text-ink" : "text-ember",
-                          )}
-                        >
-                          {item.assigneeId ? nameOf(item.assigneeId) : "担当なし"}
-                        </span>
-                      )}
-                      {canDelete && !temp ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`${item.name}を削除`}
-                          className="text-muted-foreground"
-                          onClick={() => {
-                            if (!window.confirm(`「${item.name}」を削除します。よろしいですか？`)) {
-                              return;
-                            }
-                            run({ type: "delete", id: item.id }, () =>
-                              deleteItem(questId, item.id),
-                            );
-                          }}
-                        >
-                          <Trash2 aria-hidden />
-                        </Button>
-                      ) : (
-                        canEdit && <span className="w-9 shrink-0" aria-hidden />
+                          })}
+                          <button
+                            type="button"
+                            onClick={() => setOpenId(null)}
+                            className="ml-auto h-9 px-2 text-sm text-muted-foreground"
+                          >
+                            閉じる
+                          </button>
+                        </div>
                       )}
                     </li>
                   );

@@ -37,8 +37,8 @@ export type QuestItem = {
   category: string;
   name: string;
   quantity: string | null;
-  assigneeId: string | null;
-  isDone: boolean;
+  /** 担当者（複数可）。個人の持ち物は空 */
+  assigneeIds: string[];
   /** クエストを作ったときに入った必須の持ち物（参加者なら誰でも削除できる） */
   isPreset: boolean;
   createdBy: string | null;
