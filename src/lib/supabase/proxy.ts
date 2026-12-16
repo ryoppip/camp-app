@@ -11,7 +11,6 @@ const PUBLIC_PATHS = [
   "/terms",
   "/manifest.webmanifest",
   "/robots.txt",
-  "/q",
 ];
 const PUBLIC_PREFIXES = ["/auth/", "/q/"];
 /** ゲスト（招待リンクから名前だけで参加した人）が使えないページ。マイページの登録案内へ移動させる */

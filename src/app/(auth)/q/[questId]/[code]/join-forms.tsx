@@ -1,11 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { Captcha, CAPTCHA_ENABLED } from "@/components/auth/captcha";
 import { FormAlert, SubmitButton, TextField } from "@/components/form/form-parts";
 import { CampsiteChoices, type AnswerCampsite } from "@/components/quest/answer-form";
-import { LIFF_ID, lineProfile, type LineProfile } from "@/lib/liff";
-import { UserAvatar } from "@/components/app/user-avatar";
 import type { FormState } from "@/lib/validators";
 import { joinQuestAsGuest, joinQuestAsMember } from "../../actions";
 
@@ -28,18 +26,6 @@ export function GuestJoinForm({
 }) {
   const [campsite, setCampsite] = useState<string | null>(null);
   const [captchaReady, setCaptchaReady] = useState(!CAPTCHA_ENABLED);
-  // LINE の中で開いたときは、LINE の名前とアイコンを使う
-  const [line, setLine] = useState<LineProfile | null>(null);
-  useEffect(() => {
-    if (!LIFF_ID) return;
-    let active = true;
-    void lineProfile().then((profile) => {
-      if (active && profile) setLine(profile);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
   const [state, formAction, pending] = useActionState(
     joinQuestAsGuest.bind(null, questId, code, to),
     initialState,
@@ -48,26 +34,14 @@ export function GuestJoinForm({
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
       {state.error && <FormAlert tone="error">{state.error}</FormAlert>}
-      {line && (
-        <div className="flex items-center gap-3 rounded-xl bg-forest-soft/60 px-3 py-2.5">
-          <UserAvatar name={line.displayName} src={line.pictureUrl} className="size-10" />
-          <p className="text-sm leading-relaxed text-ink">LINE の名前とアイコンで参加します</p>
-          {line.pictureUrl && <input type="hidden" name="avatarUrl" value={line.pictureUrl} />}
-        </div>
-      )}
       <TextField
-        key={line?.displayName ?? "manual"}
         name="displayName"
         label="あなたの名前"
         autoComplete="nickname"
         placeholder="例：たろう"
-        hint={
-          line
-            ? "LINE の名前を入れました（変えても大丈夫です）。登録やパスワードはいりません。"
-            : "ギルドの仲間に表示されます。登録やパスワードはいりません。"
-        }
+        hint="ギルドの仲間に表示されます。登録やパスワードはいりません。"
         maxLength={30}
-        defaultValue={state.values?.displayName ?? line?.displayName}
+        defaultValue={state.values?.displayName}
         errors={state.fieldErrors?.displayName}
         required
       />
