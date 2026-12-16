@@ -10,3 +10,9 @@ export const RECIPE_SITES: { name: string; url: (word: string) => string }[] = [
     url: (w) => `https://delishkitchen.tv/search?q=${encodeURIComponent(w)}`,
   },
 ];
+
+/** ブラウザで「アウトドアレシピ ＋ 料理名」を検索する */
+export function outdoorRecipeSearchUrl(word: string): string {
+  const q = ["アウトドアレシピ", word.trim()].filter(Boolean).join(" ");
+  return `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+}

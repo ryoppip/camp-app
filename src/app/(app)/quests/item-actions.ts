@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isPersonal } from "@/lib/gear";
-import { findRecipeUrl, importRecipe } from "@/lib/recipe-import";
+import { findRecipeUrl, importRecipe, parseIngredientText } from "@/lib/recipe-import";
 import { itemSchema, uuidSchema } from "@/lib/validators";
 import type { ActionResult } from "./actions";
 
-const fail = (error: string): ActionResult => ({ ok: false, error });
+const fail = (error: string) => ({ ok: false as const, error });
 
 function isUuid(...values: string[]) {
   return values.every((v) => uuidSchema.safeParse(v).success);
@@ -136,14 +136,18 @@ export async function setItemDone(
   return { ok: true };
 }
 
-/** レシピサイトの URL から、料理名・写真・材料を取り込む（受注した人） */
-export async function addRecipeFromUrl(questId: string, text: string): Promise<ActionResult> {
+/**
+ * レシピのページの URL から、料理名・写真・材料を取り込む（受注した人）。
+ * 材料を読み取れないページは、料理名と写真だけのカードにする（withIngredients が false）
+ */
+export async function addRecipeFromUrl(
+  questId: string,
+  text: string,
+): Promise<{ ok: true; withIngredients: boolean } | { ok: false; error: string }> {
   await getCurrentUser();
   if (!isUuid(questId)) return fail("クエストが見つかりません");
   const url = findRecipeUrl(String(text).slice(0, 2000));
-  if (!url) {
-    return fail("クックパッド・クラシル・デリッシュキッチンのレシピの URL を貼り付けてください");
-  }
+  if (!url) return fail("レシピのページの URL（https://…）を貼り付けてください");
   const result = await importRecipe(url);
   if (!result.ok) return fail(result.error);
   const { recipe } = result;
@@ -157,6 +161,47 @@ export async function addRecipeFromUrl(questId: string, text: string): Promise<A
     p_ingredients: recipe.ingredients,
   });
   if (error) return fail(errorMessage(error.message, "レシピを取り込めませんでした"));
+  refresh(questId);
+  return { ok: true, withIngredients: recipe.ingredients.length > 0 };
+}
+
+/** コピーした材料の文章を、1 行ずつ材料として足す（受注した人） */
+export async function addRecipeIngredients(
+  questId: string,
+  recipeId: string,
+  text: string,
+): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
+  await getCurrentUser();
+  if (!isUuid(questId, recipeId)) return fail("見つかりません");
+  const ingredients = parseIngredientText(String(text).slice(0, 5000));
+  if (ingredients.length === 0)
+    return fail("材料が見つかりませんでした。材料の部分をコピーしてください");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("add_quest_recipe_ingredients", {
+    p_recipe_id: recipeId,
+    p_ingredients: ingredients,
+  });
+  if (error) return fail(errorMessage(error.message, "材料を足せませんでした"));
+  refresh(questId);
+  return { ok: true, count: ingredients.length };
+}
+
+/** 材料を消す（受注した人） */
+export async function deleteIngredient(
+  questId: string,
+  ingredientId: string,
+): Promise<ActionResult> {
+  await getCurrentUser();
+  if (!isUuid(questId, ingredientId)) return fail("見つかりません");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("quest_recipe_ingredients")
+    .delete()
+    .eq("id", ingredientId)
+    .eq("quest_id", questId)
+    .select("id");
+  if (error) return fail(errorMessage(error.message, "消せませんでした"));
+  if (data.length === 0) return fail("消せるのは、このクエストに参加している人だけです");
   refresh(questId);
   return { ok: true };
 }

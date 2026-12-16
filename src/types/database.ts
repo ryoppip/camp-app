@@ -684,6 +684,10 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       accept_quest: { Args: { p_quest_id: string }; Returns: undefined };
+      add_quest_recipe_ingredients: {
+        Args: { p_recipe_id: string; p_ingredients: Json };
+        Returns: undefined;
+      };
       add_quest_recipe: {
         Args: {
           p_quest_id: string;
