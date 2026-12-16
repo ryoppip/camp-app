@@ -37,7 +37,9 @@ export type QuestItem = {
   category: string;
   name: string;
   quantity: string | null;
-  /** 担当者（複数可）。個人の持ち物は空 */
+  /** 買い出しの「買った」 */
+  isDone: boolean;
+  /** 担当者（複数可）。個人の持ち物と買い出しは空 */
   assigneeIds: string[];
   /** クエストを作ったときに入った必須の持ち物（参加者なら誰でも削除できる） */
   isPreset: boolean;
@@ -64,3 +66,14 @@ export function groupByCategory(kind: ItemKind, items: QuestItem[]) {
     })
     .map(([category, list]) => ({ category, items: list }));
 }
+
+/** 取り込んだレシピ（買い出しのカード） */
+export type QuestRecipe = {
+  id: string;
+  title: string;
+  url: string;
+  imageUrl: string | null;
+  servings: string | null;
+  createdBy: string | null;
+  ingredients: { id: string; name: string; amount: string | null; isDone: boolean }[];
+};

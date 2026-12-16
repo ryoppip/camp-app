@@ -1,12 +1,11 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { Check, ChefHat, ChevronDown, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { Check, ChefHat, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ShareNudge } from "@/components/quest/share-nudge";
-import { RECIPE_SITES } from "@/lib/recipe-link";
 import { cn } from "@/lib/utils";
 import {
   groupByCategory,
@@ -16,14 +15,17 @@ import {
   ITEM_TEMPLATES,
   type ItemKind,
   type QuestItem,
+  type QuestRecipe,
 } from "@/lib/gear";
-import { addItem, deleteItem, setItemAssignee } from "@/app/(app)/quests/item-actions";
+import { addItem, deleteItem, setItemAssignee, setItemDone } from "@/app/(app)/quests/item-actions";
+import { RecipeCards, RecipeImporter } from "./recipes";
 
 type Member = { userId: string; displayName: string };
 
 type Change =
   | { type: "add"; item: QuestItem }
   | { type: "assign"; id: string; userId: string; on: boolean }
+  | { type: "done"; id: string; done: boolean }
   | { type: "delete"; id: string };
 
 function apply(items: QuestItem[], c: Change): QuestItem[] {
@@ -41,6 +43,8 @@ function apply(items: QuestItem[], c: Change): QuestItem[] {
                 : i.assigneeIds.filter((u) => u !== c.userId),
             },
       );
+    case "done":
+      return items.map((i) => (i.id === c.id ? { ...i, isDone: c.done } : i));
     case "delete":
       return items.filter((i) => i.id !== c.id);
   }
@@ -51,11 +55,13 @@ const selectClass =
 
 /**
  * 持ち物・買い出しのリスト。受注した人は追加・担当決めができる。
- * 左のチェックは「担当が決まった印」。押すと自分を担当に入れる・外す。担当は何人でも付けられる
+ * 持ち物：左のチェックは「担当が決まった印」。押すと自分を担当に入れる・外す。担当は何人でも付けられる
+ * 買い出し：担当は決めず、左のチェックは「買った」。レシピを取り込むと材料をチェックできる
  */
 export function GearBoard({
   questId,
   items: serverItems,
+  recipes,
   members,
   userId,
   canEdit,
@@ -68,6 +74,7 @@ export function GearBoard({
   sharePath: string;
   questId: string;
   items: QuestItem[];
+  recipes: QuestRecipe[];
   members: Member[];
   userId: string;
   /** 受注している人だけ編集できる */
@@ -79,8 +86,8 @@ export function GearBoard({
   const [kind, setKind] = useState<ItemKind>("gear");
   const [mineOnly, setMineOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  // レシピの検索リンクを開いている買い出し
-  const [recipeId, setRecipeId] = useState<string | null>(null);
+  // レシピを探す料理名
+  const [recipeWord, setRecipeWord] = useState("");
 
   const nameOf = (id: string) =>
     id === userId ? "自分" : (members.find((m) => m.userId === id)?.displayName ?? "（不参加）");
@@ -106,15 +113,20 @@ export function GearBoard({
       setItemAssignee(questId, item.id, who, on),
     );
 
+  const shopping = kind === "shopping";
   const ofKind = items.filter((i) => i.kind === kind);
-  const shown = mineOnly ? ofKind.filter((i) => i.assigneeIds.includes(userId)) : ofKind;
-  const mine = items.filter((i) => i.assigneeIds.includes(userId));
+  const mine = items.filter((i) => i.kind === "gear" && i.assigneeIds.includes(userId));
+  const mineFilter = mineOnly && !shopping;
+  const shown = mineFilter ? ofKind.filter((i) => i.assigneeIds.includes(userId)) : ofKind;
   // 個人の持ち物（各自）は担当を決めないので数えない
   const shared = ofKind.filter((i) => !isPersonal(i));
   const assignedCount = shared.filter((i) => i.assigneeIds.length > 0).length;
   const unassigned = shared.length - assignedCount;
-  // 持ち物・買い出しのすべて（各自のもの以外）に担当がいれば、準備の担当がそろった
-  const allShared = items.filter((i) => !isPersonal(i) && !i.id.startsWith("temp-"));
+  const boughtCount = ofKind.filter((i) => i.isDone).length;
+  // 持ち物のすべて（各自のもの以外）に担当がいれば、準備の担当がそろった（買い出しは担当を決めない）
+  const allShared = items.filter(
+    (i) => i.kind === "gear" && !isPersonal(i) && !i.id.startsWith("temp-"),
+  );
   const prepared = allShared.length > 0 && allShared.every((i) => i.assigneeIds.length > 0);
   const preparedLines = members
     .map((m) => {
@@ -131,13 +143,14 @@ export function GearBoard({
     quantity: string;
     assigneeId: string | null;
   }) => {
-    const assigneeId = isPersonal(input) ? null : input.assigneeId;
+    const assigneeId = isPersonal(input) || kind === "shopping" ? null : input.assigneeId;
     const temp: QuestItem = {
       id: `temp-${Date.now()}-${Math.random()}`,
       kind,
       category: input.category,
       name: input.name.trim(),
       quantity: input.quantity.trim() || null,
+      isDone: false,
       assigneeIds: assigneeId ? [assigneeId] : [],
       isPreset: false,
       createdBy: userId,
@@ -174,7 +187,7 @@ export function GearBoard({
       </div>
 
       {/* 担当がそろったら LINE で知らせる */}
-      {prepared && (
+      {prepared && !shopping && (
         <div className="qg-rise flex flex-col gap-3 rounded-2xl border border-forest/30 bg-forest-soft/60 p-4">
           <div>
             <p className="font-heading text-lg font-bold text-forest">準備の担当がそろいました！</p>
@@ -191,8 +204,42 @@ export function GearBoard({
         </div>
       )}
 
-      {/* 状況 */}
-      {shared.length > 0 && (
+      {/* レシピ（買い出し） */}
+      {shopping && (
+        <RecipeCards
+          questId={questId}
+          recipes={recipes}
+          userId={userId}
+          canEdit={canEdit}
+          isLeader={isLeader}
+        />
+      )}
+      {shopping && canEdit && (
+        <div id="recipe-importer" className="scroll-mt-4">
+          <RecipeImporter
+            questId={questId}
+            word={recipeWord}
+            onWordChange={setRecipeWord}
+            hasRecipes={recipes.length > 0}
+          />
+        </div>
+      )}
+
+      {/* 状況（買い出し） */}
+      {shopping && ofKind.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <h3 className="font-heading text-base font-bold text-ink">買い出しリスト</h3>
+          <p className="text-xs text-muted-foreground">
+            <span className={boughtCount === ofKind.length ? "text-forest" : undefined}>
+              買った {boughtCount} / {ofKind.length}
+            </span>
+            {canEdit && "　買ったものにチェックを付けましょう。"}
+          </p>
+        </div>
+      )}
+
+      {/* 状況（持ち物） */}
+      {!shopping && shared.length > 0 && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
             <span className={unassigned > 0 ? "text-ember" : "text-forest"}>
@@ -230,7 +277,7 @@ export function GearBoard({
       {/* リスト */}
       {shown.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-          {mineOnly
+          {mineFilter
             ? "あなたの担当はありません。"
             : canEdit
               ? `まだ${ITEM_KIND_LABEL[kind]}がありません。下から追加してください。`
@@ -252,7 +299,8 @@ export function GearBoard({
                   const personal = isPersonal(item);
                   const assigned = item.assigneeIds.length > 0;
                   const isMine = item.assigneeIds.includes(userId);
-                  const open = openId === item.id && canEdit && !temp && !personal;
+                  const shoppingItem = item.kind === "shopping";
+                  const open = openId === item.id && canEdit && !temp && !personal && !shoppingItem;
                   const canDelete =
                     canEdit && (item.isPreset || item.createdBy === userId || isLeader);
                   return (
@@ -265,6 +313,27 @@ export function GearBoard({
                           >
                             <span className="size-1.5 rounded-full bg-muted-foreground/50" />
                           </span>
+                        ) : shoppingItem ? (
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={item.isDone}
+                            aria-label={`${item.name}を買った`}
+                            disabled={!canEdit || temp}
+                            onClick={() =>
+                              run({ type: "done", id: item.id, done: !item.isDone }, () =>
+                                setItemDone(questId, item.id, !item.isDone),
+                              )
+                            }
+                            className={cn(
+                              "flex size-7 shrink-0 items-center justify-center rounded-md border-2 transition-colors",
+                              item.isDone
+                                ? "border-forest bg-forest text-paper"
+                                : "border-muted-foreground/40 bg-paper",
+                            )}
+                          >
+                            {item.isDone && <Check className="size-4" aria-hidden />}
+                          </button>
                         ) : (
                           <button
                             type="button"
@@ -288,7 +357,14 @@ export function GearBoard({
                           </button>
                         )}
                         <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-sm leading-snug break-normal text-ink">
+                          <p
+                            className={cn(
+                              "line-clamp-2 text-sm leading-snug break-normal",
+                              shoppingItem && item.isDone
+                                ? "text-muted-foreground line-through"
+                                : "text-ink",
+                            )}
+                          >
                             {item.name}
                             {item.quantity && (
                               <span className="ml-1.5 text-xs text-muted-foreground">
@@ -296,11 +372,15 @@ export function GearBoard({
                               </span>
                             )}
                           </p>
-                          {item.kind === "shopping" && !temp && (
+                          {shoppingItem && item.category === "料理" && canEdit && !temp && (
                             <button
                               type="button"
-                              aria-expanded={recipeId === item.id}
-                              onClick={() => setRecipeId(recipeId === item.id ? null : item.id)}
+                              onClick={() => {
+                                setRecipeWord(item.name);
+                                document
+                                  .getElementById("recipe-importer")
+                                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                              }}
                               className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-forest"
                             >
                               <ChefHat className="size-3" aria-hidden />
@@ -308,7 +388,7 @@ export function GearBoard({
                             </button>
                           )}
                         </div>
-                        {personal ? (
+                        {shoppingItem ? null : personal ? (
                           <span className="shrink-0 px-2 text-xs text-muted-foreground">各自</span>
                         ) : canEdit && !temp ? (
                           <button
@@ -369,27 +449,6 @@ export function GearBoard({
                         )}
                       </div>
 
-                      {/* 料理名でレシピを探す */}
-                      {recipeId === item.id && (
-                        <div className="flex flex-wrap items-center gap-1.5 border-t border-border bg-paper/60 px-3 py-2.5">
-                          <span className="w-full text-xs text-muted-foreground">
-                            「{item.name}」のレシピを探す
-                          </span>
-                          {RECIPE_SITES.map((site) => (
-                            <a
-                              key={site.name}
-                              href={site.url(item.name)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex h-9 items-center gap-1 rounded-full border border-border bg-card px-3 text-sm text-ink hover:border-forest/50"
-                            >
-                              {site.name}
-                              <ExternalLink className="size-3 text-muted-foreground" aria-hidden />
-                            </a>
-                          ))}
-                        </div>
-                      )}
-
                       {/* 担当を選ぶ（何人でも） */}
                       {open && (
                         <div className="flex flex-wrap gap-1.5 border-t border-border bg-paper/60 px-3 py-2.5">
@@ -437,7 +496,9 @@ export function GearBoard({
           {templates.length > 0 && (
             <div>
               <p className="mb-2 text-xs text-muted-foreground">
-                あると便利なもの（タップで追加。担当はあとで決められます）
+                {shopping
+                  ? "よく買うもの（タップで追加）"
+                  : "あると便利なもの（タップで追加。担当はあとで決められます）"}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {templates.map((t) => (
@@ -484,10 +545,16 @@ function AddItemForm({
   const [category, setCategory] = useState(categories[0]);
   const [assignee, setAssignee] = useState("");
   const personal = isPersonal({ category });
+  const shopping = kind === "shopping";
 
   const submit = () => {
     if (!name.trim()) return;
-    onAdd({ category, name, quantity, assigneeId: personal ? null : assignee || null });
+    onAdd({
+      category,
+      name,
+      quantity,
+      assigneeId: personal || shopping ? null : assignee || null,
+    });
     setName("");
     setQuantity("");
   };
@@ -530,20 +597,22 @@ function AddItemForm({
             <option key={c}>{c}</option>
           ))}
         </select>
-        <select
-          aria-label="担当"
-          value={personal ? "" : assignee}
-          disabled={personal}
-          onChange={(e) => setAssignee(e.target.value)}
-          className={cn(selectClass, "h-11 flex-1 bg-paper disabled:opacity-60")}
-        >
-          <option value="">{personal ? "各自で用意" : "担当なし"}</option>
-          {members.map((m) => (
-            <option key={m.userId} value={m.userId}>
-              {m.userId === userId ? `${m.displayName}（自分）` : m.displayName}
-            </option>
-          ))}
-        </select>
+        {!shopping && (
+          <select
+            aria-label="担当"
+            value={personal ? "" : assignee}
+            disabled={personal}
+            onChange={(e) => setAssignee(e.target.value)}
+            className={cn(selectClass, "h-11 flex-1 bg-paper disabled:opacity-60")}
+          >
+            <option value="">{personal ? "各自で用意" : "担当なし"}</option>
+            {members.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.userId === userId ? `${m.displayName}（自分）` : m.displayName}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       <Button type="submit" className="h-11" disabled={!name.trim()}>
         <Plus aria-hidden />

@@ -251,8 +251,10 @@ function GearSummary({
   userId: string;
 }) {
   const mine = items.filter((i) => i.assigneeIds.includes(userId));
-  // 個人の持ち物（各自）は担当を決めないので数えない
-  const shared = items.filter((i) => !isPersonal(i));
+  // 個人の持ち物（各自）と買い出しは担当を決めないので数えない
+  const shared = items.filter((i) => i.kind === "gear" && !isPersonal(i));
+  const shopping = items.filter((i) => i.kind === "shopping");
+  const bought = shopping.filter((i) => i.isDone).length;
   const unassigned = shared.filter((i) => i.assigneeIds.length === 0).length;
   return (
     <Link
@@ -268,9 +270,7 @@ function GearSummary({
           <p className="text-ink">
             あなたの担当：
             {mine.length > 0 ? (
-              <span className="font-medium">
-                {mine.map((i) => i.name).join("、")}
-              </span>
+              <span className="font-medium">{mine.map((i) => i.name).join("、")}</span>
             ) : (
               <span className="text-muted-foreground">なし</span>
             )}
@@ -282,6 +282,11 @@ function GearSummary({
                 ? `全${shared.length}件の担当が決まっています`
                 : "各自で用意するものだけです"}
           </p>
+          {shopping.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              買い出し：買った {bought} / {shopping.length}
+            </p>
+          )}
         </div>
       )}
     </Link>

@@ -6,7 +6,7 @@ import { GearBoard } from "@/components/gear/gear-board";
 import { QuestHeader } from "@/components/quest/quest-header";
 import { QuestSkeleton } from "@/components/quest/quest-skeleton";
 import { getCurrentUser } from "@/lib/auth";
-import { getQuestItems } from "@/lib/data/items";
+import { getQuestItems, getQuestRecipes } from "@/lib/data/items";
 import { getQuest } from "@/lib/data/quests";
 
 export const metadata: Metadata = { title: "準備" };
@@ -29,7 +29,7 @@ async function GearContent({ params, searchParams }: Props) {
   const { joined } = await searchParams;
   const quest = await getQuest(questId, user.id);
   if (!quest) notFound();
-  const items = await getQuestItems(quest.id);
+  const [items, recipes] = await Promise.all([getQuestItems(quest.id), getQuestRecipes(quest.id)]);
   const canEdit = Boolean(quest.me) && quest.status !== "cleared";
 
   return (
@@ -42,7 +42,7 @@ async function GearContent({ params, searchParams }: Props) {
       )}
       <p className="mb-5 text-sm leading-relaxed text-muted-foreground">
         {canEdit
-          ? "誰が何を持っていくか、何を買うかを決めましょう。担当は何人でも選べて、全員に見えます。"
+          ? "持ち物は誰が持っていくかを決めましょう（担当は何人でも）。買い出しはレシピを取り込んで、買ったものにチェックできます。"
           : quest.status === "cleared"
             ? "このクエストはクリア済みです。"
             : "見るだけできます。追加や担当決めは、このクエストを受注した人ができます。"}
@@ -50,6 +50,7 @@ async function GearContent({ params, searchParams }: Props) {
       <GearBoard
         questId={quest.id}
         items={items}
+        recipes={recipes}
         members={quest.members.map((m) => ({ userId: m.userId, displayName: m.displayName }))}
         userId={user.id}
         canEdit={canEdit}

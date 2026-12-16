@@ -388,6 +388,70 @@ export type Database = {
           },
         ];
       };
+      quest_recipes: {
+        Row: {
+          id: string;
+          quest_id: string;
+          title: string;
+          url: string;
+          image_url: string | null;
+          servings: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          quest_id: string;
+          title: string;
+          url: string;
+          image_url?: string | null;
+          servings?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "quest_recipes_quest_id_fkey";
+            columns: ["quest_id"];
+            isOneToOne: false;
+            referencedRelation: "quests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      quest_recipe_ingredients: {
+        Row: {
+          id: string;
+          recipe_id: string;
+          quest_id: string;
+          name: string;
+          amount: string | null;
+          sort_order: number;
+          is_done: boolean;
+        };
+        Insert: {
+          id?: string;
+          recipe_id: string;
+          quest_id: string;
+          name: string;
+          amount?: string | null;
+          sort_order?: number;
+          is_done?: boolean;
+        };
+        Update: {
+          is_done?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quest_recipe_ingredients_recipe_id_fkey";
+            columns: ["recipe_id"];
+            isOneToOne: false;
+            referencedRelation: "quest_recipes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       quest_item_assignees: {
         Row: {
           item_id: string;
@@ -620,6 +684,17 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       accept_quest: { Args: { p_quest_id: string }; Returns: undefined };
+      add_quest_recipe: {
+        Args: {
+          p_quest_id: string;
+          p_title: string;
+          p_url: string;
+          p_image_url: string | null;
+          p_servings: string | null;
+          p_ingredients: Json;
+        };
+        Returns: string;
+      };
       back_to_period_step: { Args: { p_quest_id: string }; Returns: undefined };
       can_view_quest: { Args: { p_quest_id: string }; Returns: boolean };
       clear_quest: { Args: { p_quest_id: string }; Returns: undefined };
