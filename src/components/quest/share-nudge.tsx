@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
  * - recruit: クエストを貼り出したことを知らせて受注を呼びかける
  * - answer : 日程調整の回答をお願いする
  * - decided: 決まった日程・場所・参加者を知らせる
+ * - prepared: 準備の担当がそろったことと、誰が何を持っていくかを知らせる
  */
 export function ShareNudge({
   kind,
@@ -17,13 +18,13 @@ export function ShareNudge({
   names = [],
   details = [],
 }: {
-  kind: "recruit" | "answer" | "decided";
+  kind: "recruit" | "answer" | "decided" | "prepared";
   questTitle: string;
   /** 開いてほしいページのパス（クエストの招待リンク: /q/<クエストID>/<招待キー>） */
   path: string;
   /** answer のとき、まだ回答していない人 */
   names?: string[];
-  /** decided のとき、文面に入れる行（日程・場所・参加者） */
+  /** decided・prepared のとき、文面に入れる行（日程・場所・参加者、担当ごとの持ち物） */
   details?: string[];
 }) {
   const message = () => {
@@ -38,6 +39,16 @@ export function ShareNudge({
         ...details,
         "",
         "持ち物の担当を決めよう！ここから持っていくものを選んでね",
+        url,
+      ].join("\n");
+    }
+    if (kind === "prepared") {
+      return [
+        `クエスト「${questTitle}」の準備の担当がそろいました！`,
+        "",
+        ...details,
+        "",
+        "自分の担当を確認してね",
         url,
       ].join("\n");
     }

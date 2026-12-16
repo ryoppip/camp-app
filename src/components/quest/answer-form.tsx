@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
-import { Check, ExternalLink, Loader2, MapPin, Send } from "lucide-react";
+import { Check, ExternalLink, Camera, Loader2, MapPin, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { isNapCampUrl, napSearchUrl } from "@/lib/campsite-link";
+import { instagramTagUrl, isNapCampUrl, napSearchUrl } from "@/lib/campsite-link";
 import { cn } from "@/lib/utils";
 import { ANSWER_LABEL, daysBetween, formatDay, isDayOff, type DateAnswer } from "@/lib/schedule";
 import { submitAnswers } from "@/app/(app)/quests/actions";
@@ -398,22 +398,34 @@ export function CampsiteChoices({
                 {on ? "選択中" : "選ぶ"}
               </span>
             </button>
-            {/* 詳細はなっぷ（またはキャンプ場のサイト）で見る。URL がなければ名前でなっぷを検索する */}
-            <a
-              href={c.url ?? napSearchUrl(c.name)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-between gap-2 border-t border-dashed border-border/80 bg-paper/50 px-3 py-2 text-xs font-medium text-forest hover:bg-forest-soft/50"
-            >
-              <span>
-                {c.url
-                  ? isNapCampUrl(c.url)
-                    ? "なっぷで詳細・写真・空きを見る"
-                    : "キャンプ場のサイトで詳細を見る"
-                  : "なっぷで探して詳細を見る"}
-              </span>
-              <ExternalLink className="size-3.5 shrink-0" aria-hidden />
-            </a>
+            {/* 詳細はなっぷ（またはキャンプ場のサイト）で見る。URL がなければ名前でなっぷを検索する。インスタでは名前のハッシュタグを開く */}
+            <div className="flex border-t border-dashed border-border/80 bg-paper/50 text-xs font-medium text-forest">
+              <a
+                href={c.url ?? napSearchUrl(c.name)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 hover:bg-forest-soft/50"
+              >
+                <span>
+                  {c.url
+                    ? isNapCampUrl(c.url)
+                      ? "なっぷで詳細・写真・空きを見る"
+                      : "キャンプ場のサイトで詳細を見る"
+                    : "なっぷで探して詳細を見る"}
+                </span>
+                <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+              </a>
+              <a
+                href={instagramTagUrl(c.name)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${c.name}をインスタで見る`}
+                className="flex shrink-0 items-center gap-1 border-l border-dashed border-border/80 px-3 py-2 hover:bg-forest-soft/50"
+              >
+                <Camera className="size-3.5" aria-hidden />
+                インスタ
+              </a>
+            </div>
           </div>
         );
       })}

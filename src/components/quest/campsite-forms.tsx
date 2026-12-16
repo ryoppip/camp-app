@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ClipboardPaste, ExternalLink, Plus } from "lucide-react";
+import { ClipboardPaste, Camera, ExternalLink, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { isNapCampUrl, napSearchUrl } from "@/lib/campsite-link";
+import { instagramTagUrl, isNapCampUrl, napSearchUrl } from "@/lib/campsite-link";
 import { addCampsiteCandidate } from "@/app/(app)/quests/actions";
 
 const inputClass = "h-11 bg-card px-3 text-base placeholder:text-muted-foreground/55";
@@ -136,6 +136,17 @@ export function CampsiteInputs({
             {name.trim() ? `「${name.trim()}」をなっぷで探す` : "なっぷで探す"}
             <ExternalLink className="ml-0.5 inline size-3 align-[-1px]" aria-hidden />
           </a>
+          {name.trim() && (
+            <a
+              href={instagramTagUrl(name)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-3 inline-flex items-center gap-0.5 font-medium text-forest underline underline-offset-4"
+            >
+              <Camera className="size-3" aria-hidden />
+              インスタで見る
+            </a>
+          )}
           <ol className="mt-1 list-inside list-decimal">
             <li>なっぷが別のタブで開きます</li>
             <li>キャンプ場のページで URL をコピー</li>

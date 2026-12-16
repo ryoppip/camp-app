@@ -18,3 +18,9 @@ export function isNapCampUrl(url: string | null | undefined): boolean {
     return false;
   }
 }
+
+/** インスタグラムでキャンプ場の名前のハッシュタグを開く（記号や空白は取り除く） */
+export function instagramTagUrl(name: string): string {
+  const tag = name.normalize("NFKC").replace(/[^\p{L}\p{N}_]/gu, "");
+  return `https://www.instagram.com/explore/tags/${encodeURIComponent(tag)}/`;
+}

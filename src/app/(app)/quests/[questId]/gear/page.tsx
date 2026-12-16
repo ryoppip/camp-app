@@ -54,6 +54,8 @@ async function GearContent({ params, searchParams }: Props) {
         userId={user.id}
         canEdit={canEdit}
         isLeader={quest.isLeader}
+        questTitle={quest.title}
+        sharePath={`${quest.invitePath}?to=gear`}
       />
     </>
   );

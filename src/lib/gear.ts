@@ -13,7 +13,7 @@ export const PERSONAL_CATEGORY = "個人の持ち物";
 /** カテゴリ（表示の順番もこの順）。必須の持ち物はクエストを作ったときに DB が入れる */
 export const ITEM_CATEGORIES: Record<ItemKind, string[]> = {
   gear: ["テント・寝泊まり用品", "調理・食事用品", "清掃・衛生用品", PERSONAL_CATEGORY, "その他"],
-  shopping: ["食材", "飲み物", "消耗品", "その他"],
+  shopping: ["料理", "食材", "飲み物", "消耗品", "その他"],
 };
 
 /** あると便利なもの（必須ではないもの。タップで追加できる） */

@@ -1,10 +1,12 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { Check, ChefHat, ChevronDown, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ShareNudge } from "@/components/quest/share-nudge";
+import { RECIPE_SITES } from "@/lib/recipe-link";
 import { cn } from "@/lib/utils";
 import {
   groupByCategory,
@@ -58,7 +60,12 @@ export function GearBoard({
   userId,
   canEdit,
   isLeader,
+  questTitle,
+  sharePath,
 }: {
+  /** 準備完了を LINE で知らせるときの文面とリンク（参加済みの人は「準備」が開く） */
+  questTitle: string;
+  sharePath: string;
   questId: string;
   items: QuestItem[];
   members: Member[];
@@ -72,6 +79,8 @@ export function GearBoard({
   const [kind, setKind] = useState<ItemKind>("gear");
   const [mineOnly, setMineOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  // レシピの検索リンクを開いている買い出し
+  const [recipeId, setRecipeId] = useState<string | null>(null);
 
   const nameOf = (id: string) =>
     id === userId ? "自分" : (members.find((m) => m.userId === id)?.displayName ?? "（不参加）");
@@ -104,6 +113,15 @@ export function GearBoard({
   const shared = ofKind.filter((i) => !isPersonal(i));
   const assignedCount = shared.filter((i) => i.assigneeIds.length > 0).length;
   const unassigned = shared.length - assignedCount;
+  // 持ち物・買い出しのすべて（各自のもの以外）に担当がいれば、準備の担当がそろった
+  const allShared = items.filter((i) => !isPersonal(i) && !i.id.startsWith("temp-"));
+  const prepared = allShared.length > 0 && allShared.every((i) => i.assigneeIds.length > 0);
+  const preparedLines = members
+    .map((m) => {
+      const own = allShared.filter((i) => i.assigneeIds.includes(m.userId)).map((i) => i.name);
+      return own.length > 0 ? `${m.displayName}：${own.join("、")}` : null;
+    })
+    .filter((line): line is string => line !== null);
   const names = new Set(ofKind.map((i) => i.name));
   const templates = ITEM_TEMPLATES.filter((t) => t.kind === kind && !names.has(t.name));
 
@@ -154,6 +172,24 @@ export function GearBoard({
           );
         })}
       </div>
+
+      {/* 担当がそろったら LINE で知らせる */}
+      {prepared && (
+        <div className="qg-rise flex flex-col gap-3 rounded-2xl border border-forest/30 bg-forest-soft/60 p-4">
+          <div>
+            <p className="font-heading text-lg font-bold text-forest">準備の担当がそろいました！</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              誰が何を持っていくかを、LINE でみんなに知らせましょう。
+            </p>
+          </div>
+          <ShareNudge
+            kind="prepared"
+            questTitle={questTitle}
+            path={sharePath}
+            details={preparedLines}
+          />
+        </div>
+      )}
 
       {/* 状況 */}
       {shared.length > 0 && (
@@ -251,14 +287,27 @@ export function GearBoard({
                             {assigned && <Check className="size-4" aria-hidden />}
                           </button>
                         )}
-                        <p className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug break-normal text-ink">
-                          {item.name}
-                          {item.quantity && (
-                            <span className="ml-1.5 text-xs text-muted-foreground">
-                              {item.quantity}
-                            </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 text-sm leading-snug break-normal text-ink">
+                            {item.name}
+                            {item.quantity && (
+                              <span className="ml-1.5 text-xs text-muted-foreground">
+                                {item.quantity}
+                              </span>
+                            )}
+                          </p>
+                          {item.kind === "shopping" && !temp && (
+                            <button
+                              type="button"
+                              aria-expanded={recipeId === item.id}
+                              onClick={() => setRecipeId(recipeId === item.id ? null : item.id)}
+                              className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-forest"
+                            >
+                              <ChefHat className="size-3" aria-hidden />
+                              レシピを探す
+                            </button>
                           )}
-                        </p>
+                        </div>
                         {personal ? (
                           <span className="shrink-0 px-2 text-xs text-muted-foreground">各自</span>
                         ) : canEdit && !temp ? (
@@ -319,6 +368,27 @@ export function GearBoard({
                           canEdit && <span className="w-9 shrink-0" aria-hidden />
                         )}
                       </div>
+
+                      {/* 料理名でレシピを探す */}
+                      {recipeId === item.id && (
+                        <div className="flex flex-wrap items-center gap-1.5 border-t border-border bg-paper/60 px-3 py-2.5">
+                          <span className="w-full text-xs text-muted-foreground">
+                            「{item.name}」のレシピを探す
+                          </span>
+                          {RECIPE_SITES.map((site) => (
+                            <a
+                              key={site.name}
+                              href={site.url(item.name)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex h-9 items-center gap-1 rounded-full border border-border bg-card px-3 text-sm text-ink hover:border-forest/50"
+                            >
+                              {site.name}
+                              <ExternalLink className="size-3 text-muted-foreground" aria-hidden />
+                            </a>
+                          ))}
+                        </div>
+                      )}
 
                       {/* 担当を選ぶ（何人でも） */}
                       {open && (
@@ -435,7 +505,7 @@ function AddItemForm({
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={kind === "gear" ? "例：ランタン" : "例：焼きそば"}
+          placeholder={kind === "gear" ? "例：ランタン" : "例：カレー、焼きそば"}
           maxLength={40}
           aria-label="名前"
           className="h-11 flex-1 bg-paper text-base"
