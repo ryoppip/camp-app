@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser, getOptionalUser } from "@/lib/auth";
 import { captchaErrorMessage, captchaTokenFrom } from "@/lib/captcha";
+import { isLinePictureUrl } from "@/lib/liff";
 import { recruitLabel } from "@/lib/quest";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -119,8 +120,26 @@ export async function joinQuestAsGuest(
 
   const joinError = await join(invite.questId, invite.code);
   if (joinError) return { error: joinError, values };
+  await saveLineAvatar(formData);
   await voteCampsite(invite.questId, formData);
   redirect(await destination(invite.questId, to));
+}
+
+/** LINE の中で参加したときは、LINE のアイコンをプロフィールに入れる（アイコンがまだない人だけ） */
+async function saveLineAvatar(formData: FormData) {
+  const avatarUrl = formData.get("avatarUrl");
+  if (typeof avatarUrl !== "string" || !isLinePictureUrl(avatarUrl)) return;
+  // サインインした直後なので、キャッシュされた getOptionalUser ではなく直接確かめる
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) return;
+  const { error } = await supabase
+    .from("profiles")
+    .update({ avatar_url: avatarUrl })
+    .eq("id", userId)
+    .is("avatar_url", null);
+  if (error) console.warn("[join] avatar", error.message);
 }
 
 /** ログインしている人：ボタンひとつで参加する */
