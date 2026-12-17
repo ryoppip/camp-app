@@ -32,9 +32,9 @@ export function ShareNudge({
     // 友達に送る文面なので、くだけた言い方にする（アプリの用語は使わない）
     if (kind === "recruit") {
       return [
-        `「${questTitle}」行こうよ！🏕️`,
-        "行けそうな人はここから参加してね〜",
-        "登録なしで、名前を入れるだけでOK👌",
+        `「${questTitle}」行こう！🏕️`,
+        "",
+        "下のリンクから予定合わせよ⛺",
         url,
       ].join("\n");
     }
