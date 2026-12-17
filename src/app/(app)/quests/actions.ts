@@ -133,19 +133,6 @@ export async function leaveQuest(questId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-export async function setRecruiting(questId: string, recruiting: boolean): Promise<ActionResult> {
-  await getCurrentUser();
-  if (!isUuid(questId)) return fail("クエストが見つかりません");
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("set_quest_recruiting", {
-    p_quest_id: questId,
-    p_recruiting: recruiting,
-  });
-  if (error) return fail(rpcErrorMessage(error.message, "受付を変更できませんでした"));
-  refreshQuest(questId);
-  return { ok: true };
-}
-
 export async function clearQuest(questId: string): Promise<ActionResult> {
   await getCurrentUser();
   if (!isUuid(questId)) return fail("クエストが見つかりません");

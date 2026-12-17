@@ -31,7 +31,7 @@ import { getMemoryNotes, getQuestPhotos } from "@/lib/data/memories";
 import type { QuestPhoto } from "@/lib/memories";
 import { BOOKING_LABEL, type BookingStatus } from "@/lib/site";
 import { isPersonal, type QuestItem } from "@/lib/gear";
-import { acceptQuest, clearQuest, deleteQuest, leaveQuest, setRecruiting } from "../actions";
+import { acceptQuest, clearQuest, deleteQuest, leaveQuest } from "../actions";
 
 export const metadata: Metadata = { title: "クエスト" };
 
@@ -674,33 +674,13 @@ function DeleteQuestMenu({ quest }: { quest: QuestDetail }) {
 }
 
 function LeaderMenu({ quest }: { quest: QuestDetail }) {
-  if (quest.status === "cleared") return null;
   const canClear = quest.status !== "planning" && Boolean(quest.startDate);
+  if (quest.status === "cleared" || !canClear) return null;
 
   return (
     <section className="mt-10 rounded-xl border border-border bg-sand/40 p-4">
       <h2 className="text-sm font-medium text-ink">依頼主メニュー</h2>
       <div className="mt-3 flex flex-col gap-2">
-        {quest.recruiting ? (
-          <ActionButton
-            action={setRecruiting.bind(null, quest.id, false)}
-            confirmMessage="受注の受付を締め切ります。新しく受注できなくなります。よろしいですか？"
-            successMessage="受付を締め切りました"
-            variant="outline"
-            className="h-11 bg-card"
-          >
-            受付を締め切る
-          </ActionButton>
-        ) : (
-          <ActionButton
-            action={setRecruiting.bind(null, quest.id, true)}
-            successMessage="受付を再開しました"
-            variant="outline"
-            className="h-11 bg-card"
-          >
-            受付を再開する
-          </ActionButton>
-        )}
         {canClear && (
           <ActionButton
             action={clearQuest.bind(null, quest.id)}
