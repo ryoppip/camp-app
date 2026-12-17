@@ -31,33 +31,35 @@ export function ShareNudge({
     const url = `${window.location.origin}${path}`;
     // 友達に送る文面なので、くだけた言い方にする（アプリの用語は使わない）
     if (kind === "recruit") {
-      return [`「${questTitle}」行こう！🏕️`, "", "下のリンクから予定合わせよ⛺", url].join("\n");
+      return [`「${questTitle}」に行こう！🏕️`, "", "下のリンクから予定を合わせよう⛺", url].join(
+        "\n",
+      );
     }
     if (kind === "decided") {
       return [
-        `「${questTitle}」日程決まった！🎉`,
+        `「${questTitle}」の日程が決まったよ！🎉`,
         "",
         ...details,
         "",
-        "下のリンクから準備しよ🎒",
+        "下のリンクから準備を進めよう🎒",
         url,
       ].join("\n");
     }
     if (kind === "prepared") {
       return [
-        `「${questTitle}」準備そろった！👍`,
+        `「${questTitle}」の持ち物の担当がそろったよ！👍`,
         "",
         ...details,
         "",
-        "下のリンクから確認してね🎒",
+        "下のリンクから自分の担当を確認してね🎒",
         url,
       ].join("\n");
     }
     return [
-      `「${questTitle}」予定合わせ中！🙏`,
+      `「${questTitle}」の予定を合わせています🙏`,
       ...(names.length > 0 ? [`（まだの人：${names.join("、")}）`] : []),
       "",
-      "下のリンクから入れてね⛺",
+      "下のリンクから行ける日を入れてね⛺",
       url,
     ].join("\n");
   };

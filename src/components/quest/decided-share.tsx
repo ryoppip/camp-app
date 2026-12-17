@@ -14,7 +14,7 @@ export function DecidedShare({
   const place = campsites.candidates.find((c) => c.id === quest.campsiteCandidateId);
   const details = [
     `📅 ${formatDecided(quest.startDate, quest.endDate)}（${formatNights(quest.startDate, quest.endDate)}）`,
-    place ? `📍 ${place.name}${place.url ? `\n${place.url}` : ""}` : "📍 場所はこれから",
+    place ? `📍 ${place.name}${place.url ? `\n${place.url}` : ""}` : "📍 場所はこれから決めます",
     `🙋 ${quest.members.map((m) => m.displayName).join("、")}（${quest.members.length}人）`,
   ];
   return (
