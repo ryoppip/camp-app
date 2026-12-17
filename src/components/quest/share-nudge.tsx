@@ -29,31 +29,40 @@ export function ShareNudge({
 }) {
   const message = () => {
     const url = `${window.location.origin}${path}`;
+    // 友達に送る文面なので、くだけた言い方にする（アプリの用語は使わない）
     if (kind === "recruit") {
-      return `キャンプのクエスト「${questTitle}」を貼り出しました！\n行ける人はリンクから参加してください（登録なしで、名前だけで参加できます）。\n${url}`;
+      return [
+        `「${questTitle}」行こうよ！🏕️`,
+        "行けそうな人はここから参加してね〜",
+        "登録なしで、名前を入れるだけでOK👌",
+        url,
+      ].join("\n");
     }
     if (kind === "decided") {
       return [
-        `クエスト「${questTitle}」の日程が決まりました！`,
+        `「${questTitle}」の日程決まったよ！🎉`,
         "",
         ...details,
         "",
-        "持ち物の担当を決めよう！ここから持っていくものを選んでね",
+        "持っていくもの、ここから担当決めよ〜",
         url,
       ].join("\n");
     }
     if (kind === "prepared") {
       return [
-        `クエスト「${questTitle}」の準備の担当がそろいました！`,
+        `「${questTitle}」の持ち物、担当ぜんぶ決まったよ！`,
         "",
         ...details,
         "",
-        "自分の担当を確認してね",
+        "自分の担当チェックしといてね👍",
         url,
       ].join("\n");
     }
-    const who = names.length > 0 ? `\n（まだの人：${names.join("、")}）` : "";
-    return `クエスト「${questTitle}」の日程調整の回答をお願いします！${who}\n${url}`;
+    return [
+      `「${questTitle}」の日程、行ける日を教えて〜🙏`,
+      ...(names.length > 0 ? [`まだの人：${names.join("、")}`] : []),
+      url,
+    ].join("\n");
   };
 
   return (

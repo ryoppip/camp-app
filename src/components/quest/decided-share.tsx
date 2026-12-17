@@ -13,9 +13,9 @@ export function DecidedShare({
   if (!quest.startDate) return null;
   const place = campsites.candidates.find((c) => c.id === quest.campsiteCandidateId);
   const details = [
-    `日程：${formatDecided(quest.startDate, quest.endDate)}（${formatNights(quest.startDate, quest.endDate)}）`,
-    place ? `場所：${place.name}${place.url ? `\n${place.url}` : ""}` : "場所：これから決めます",
-    `参加：${quest.members.map((m) => m.displayName).join("、")}（${quest.members.length}人）`,
+    `📅 ${formatDecided(quest.startDate, quest.endDate)}（${formatNights(quest.startDate, quest.endDate)}）`,
+    place ? `📍 ${place.name}${place.url ? `\n${place.url}` : ""}` : "📍 場所はこれから決めよ〜",
+    `🙋 ${quest.members.map((m) => m.displayName).join("、")}（${quest.members.length}人）`,
   ];
   return (
     <div className="mt-3 flex flex-col gap-2">
