@@ -388,6 +388,72 @@ export type Database = {
           },
         ];
       };
+      quest_expenses: {
+        Row: {
+          id: string;
+          quest_id: string;
+          title: string;
+          amount: number;
+          paid_by: string;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          quest_id: string;
+          title: string;
+          amount: number;
+          paid_by: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "quest_expenses_quest_id_fkey";
+            columns: ["quest_id"];
+            isOneToOne: false;
+            referencedRelation: "quests";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quest_expenses_paid_by_fkey";
+            columns: ["paid_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      quest_expense_shares: {
+        Row: {
+          expense_id: string;
+          user_id: string;
+          quest_id: string;
+        };
+        Insert: {
+          expense_id: string;
+          user_id: string;
+          quest_id: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "quest_expense_shares_expense_id_fkey";
+            columns: ["expense_id"];
+            isOneToOne: false;
+            referencedRelation: "quest_expenses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quest_expense_shares_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       quest_recipes: {
         Row: {
           id: string;
@@ -686,6 +752,26 @@ export type Database = {
       accept_quest: { Args: { p_quest_id: string }; Returns: undefined };
       add_quest_recipe_ingredients: {
         Args: { p_recipe_id: string; p_ingredients: Json };
+        Returns: undefined;
+      };
+      add_quest_expense: {
+        Args: {
+          p_quest_id: string;
+          p_title: string;
+          p_amount: number;
+          p_paid_by: string;
+          p_user_ids: string[];
+        };
+        Returns: string;
+      };
+      update_quest_expense: {
+        Args: {
+          p_expense_id: string;
+          p_title: string;
+          p_amount: number;
+          p_paid_by: string;
+          p_user_ids: string[];
+        };
         Returns: undefined;
       };
       add_quest_recipe: {

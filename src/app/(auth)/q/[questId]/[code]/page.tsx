@@ -71,7 +71,9 @@ function InviteSkeleton() {
 async function InviteContent({ params, searchParams }: Props) {
   const { questId, code } = await params;
   // ?to=gear：日程決定のお知らせから来たら、参加後に「準備」を開く
-  const to = (await searchParams).to === "gear" ? "gear" : undefined;
+  // ?to=money：割り勘のお知らせから来たら「割り勘」を開く
+  const toParam = (await searchParams).to;
+  const to = toParam === "gear" || toParam === "money" ? toParam : undefined;
   const id = uuidSchema.safeParse(questId);
   const key = inviteCodeSchema.safeParse(code);
 
@@ -106,8 +108,8 @@ async function InviteContent({ params, searchParams }: Props) {
   // すでに参加している人は、そのままクエストへ
   if (quest.is_quest_member) {
     redirect(
-      to === "gear"
-        ? `/quests/${quest.quest_id}/gear`
+      to
+        ? `/quests/${quest.quest_id}/${to}`
         : quest.schedule_mode === "poll" && quest.status === "planning"
           ? `/quests/${quest.quest_id}/schedule`
           : `/quests/${quest.quest_id}`,

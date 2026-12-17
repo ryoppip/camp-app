@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Backpack, CalendarDays, Images, ScrollText, MapPin, type LucideIcon } from "lucide-react";
+import {
+  Backpack,
+  CalendarDays,
+  Images,
+  ScrollText,
+  MapPin,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Tab = { label: string; icon: LucideIcon; path: string; ready: boolean };
@@ -12,6 +20,7 @@ const TABS: Tab[] = [
   { label: "日程", icon: CalendarDays, path: "/schedule", ready: true },
   { label: "準備", icon: Backpack, path: "/gear", ready: true },
   { label: "キャンプ場", icon: MapPin, path: "/site", ready: true },
+  { label: "割り勘", icon: Wallet, path: "/money", ready: true },
   { label: "思い出", icon: Images, path: "/memories", ready: true },
 ];
 
@@ -25,7 +34,7 @@ export function QuestNav({ questId }: { questId: string }) {
       aria-label="クエストのメニュー"
       className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
-      <ul className="mx-auto grid max-w-xl grid-cols-5">
+      <ul className="mx-auto grid max-w-xl grid-cols-6">
         {TABS.map(({ label, icon: Icon, path, ready }) => {
           const href = base + path;
           const active = path === "" ? pathname === base : pathname.startsWith(href);
@@ -50,7 +59,10 @@ export function QuestNav({ questId }: { questId: string }) {
                   {content}
                   <span
                     aria-hidden
-                    className={cn("h-0.5 w-6 rounded-full", active ? "bg-forest" : "bg-transparent")}
+                    className={cn(
+                      "h-0.5 w-6 rounded-full",
+                      active ? "bg-forest" : "bg-transparent",
+                    )}
                   />
                 </Link>
               ) : (

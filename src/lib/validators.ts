@@ -254,3 +254,21 @@ export const guestUpgradeSchema = z.object({
   email: z.email("メールアドレスの形式が正しくありません"),
   password: signupSchema.shape.password,
 });
+
+/** 割り勘の記録 */
+export const expenseSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "何の費用かを入力してください")
+    .max(40, "40文字以内で入力してください"),
+  amount: z
+    .number({ error: "金額を入力してください" })
+    .int("金額は1円単位で入力してください")
+    .min(1, "金額を入力してください")
+    .max(10_000_000, "金額は1000万円までです"),
+  paidBy: z.uuid(),
+  userIds: z.array(z.uuid()).min(1, "割る人を1人以上選んでください").max(50),
+});
+
+export type ExpenseInput = z.input<typeof expenseSchema>;

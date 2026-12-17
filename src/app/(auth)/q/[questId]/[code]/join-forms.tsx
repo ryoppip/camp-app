@@ -19,7 +19,7 @@ export function GuestJoinForm({
 }: {
   questId: string;
   code: string;
-  to?: "gear";
+  to?: "gear" | "money";
   submitLabel: string;
   /** キャンプ場のアンケート中なら候補（参加と一緒に 1 つ選べる） */
   campsites: AnswerCampsite[];
@@ -64,7 +64,7 @@ export function MemberJoinForm({
 }: {
   questId: string;
   code: string;
-  to?: "gear";
+  to?: "gear" | "money";
   submitLabel: string;
   /** キャンプ場のアンケート中なら候補（参加と一緒に 1 つ選べる） */
   campsites: AnswerCampsite[];

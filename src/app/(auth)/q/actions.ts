@@ -28,7 +28,7 @@ function rpcErrorMessage(message: string | undefined, fallback: string) {
 
 /** 参加したあとに開くページ。日程調整中なら回答の画面へ */
 async function destination(questId: string, to?: string) {
-  if (to === "gear") return `/quests/${questId}/gear?joined=1`;
+  if (to === "gear" || to === "money") return `/quests/${questId}/${to}?joined=1`;
   const supabase = await createClient();
   const { data } = await supabase
     .from("quests")
