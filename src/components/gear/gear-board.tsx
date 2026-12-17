@@ -68,7 +68,10 @@ export function GearBoard({
   isLeader,
   questTitle,
   sharePath,
+  initialKind = "gear",
 }: {
+  /** 最初に開くタブ（URL の ?tab=shopping。ほかのサイトから戻ったときも同じタブを開く） */
+  initialKind?: ItemKind;
   /** 準備完了を LINE で知らせるときの文面とリンク（参加済みの人は「準備」が開く） */
   questTitle: string;
   sharePath: string;
@@ -83,7 +86,7 @@ export function GearBoard({
 }) {
   const [items, change] = useOptimistic(serverItems, apply);
   const [, startTransition] = useTransition();
-  const [kind, setKind] = useState<ItemKind>("gear");
+  const [kind, setKind] = useState<ItemKind>(initialKind);
   const [mineOnly, setMineOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   // レシピを探す料理名
@@ -173,6 +176,12 @@ export function GearBoard({
               onClick={() => {
                 setKind(k);
                 setOpenId(null);
+                // 開いているタブを URL に残す（ブラウザの戻るで戻ったときも同じタブになる）
+                const url = new URL(window.location.href);
+                url.searchParams.delete("joined");
+                if (k === "shopping") url.searchParams.set("tab", "shopping");
+                else url.searchParams.delete("tab");
+                window.history.replaceState(window.history.state, "", url);
               }}
               className={cn(
                 "h-10 rounded-lg text-sm transition-colors",

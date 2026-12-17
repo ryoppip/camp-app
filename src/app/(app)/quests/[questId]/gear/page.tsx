@@ -26,7 +26,7 @@ export default function GearPage({ params, searchParams }: Props) {
 async function GearContent({ params, searchParams }: Props) {
   const user = await getCurrentUser();
   const { questId } = await params;
-  const { joined } = await searchParams;
+  const { joined, tab } = await searchParams;
   const quest = await getQuest(questId, user.id);
   if (!quest) notFound();
   const [items, recipes] = await Promise.all([getQuestItems(quest.id), getQuestRecipes(quest.id)]);
@@ -56,6 +56,7 @@ async function GearContent({ params, searchParams }: Props) {
         canEdit={canEdit}
         isLeader={quest.isLeader}
         questTitle={quest.title}
+        initialKind={tab === "shopping" ? "shopping" : "gear"}
         sharePath={`${quest.invitePath}?to=gear`}
       />
     </>

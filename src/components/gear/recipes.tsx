@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import {
   Check,
   ChefHat,
@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { outdoorRecipeSearchUrl, RECIPE_SITES } from "@/lib/recipe-link";
+import { useAwayReturn } from "@/lib/use-away-return";
 import { cn } from "@/lib/utils";
 import type { QuestRecipe } from "@/lib/gear";
 import {
@@ -412,23 +413,18 @@ export function RecipeImporter({
   hasRecipes: boolean;
 }) {
   const [url, setUrl] = useState("");
-  const [away, setAway] = useState(false);
-  const [returned, setReturned] = useState(false);
   const [pending, startTransition] = useTransition();
   const urlRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!away) return;
-    const onBack = () => {
-      if (document.visibilityState === "visible") setReturned(true);
-    };
-    document.addEventListener("visibilitychange", onBack);
-    window.addEventListener("focus", onBack);
-    return () => {
-      document.removeEventListener("visibilitychange", onBack);
-      window.removeEventListener("focus", onBack);
-    };
-  }, [away]);
+  const sectionRef = useRef<HTMLElement>(null);
+  // レシピのサイトへ出かけて戻ってきたら、取り込むボタンを出す（料理名も戻す）
+  const { returned, leave, clear, linkProps, sameTab } = useAwayReturn<{ word: string }>(
+    `camp-guild:recipe-away:${questId}`,
+    (data) => {
+      if (data.word && !word) onWordChange(data.word);
+      sectionRef.current?.scrollIntoView({ block: "center" });
+    },
+  );
+  const goOut = () => leave({ word });
 
   const importFrom = (text: string) => {
     startTransition(async () => {
@@ -443,8 +439,7 @@ export function RecipeImporter({
           : "料理を追加しました。材料は自動で読めなかったので、コピーして貼り付けてください",
       );
       setUrl("");
-      setAway(false);
-      setReturned(false);
+      clear();
     });
   };
 
@@ -466,7 +461,10 @@ export function RecipeImporter({
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
+    <section
+      ref={sectionRef}
+      className="flex scroll-mt-4 flex-col gap-3 rounded-2xl border border-border bg-card p-4"
+    >
       <div>
         <p className="flex items-center gap-1.5 text-sm font-medium text-ink">
           <ChefHat className="size-4 text-forest" aria-hidden />
@@ -496,7 +494,7 @@ export function RecipeImporter({
           </Button>
           <button
             type="button"
-            onClick={() => setReturned(false)}
+            onClick={clear}
             className="self-center text-xs text-forest underline underline-offset-4"
           >
             ほかのサイトで探す
@@ -516,12 +514,8 @@ export function RecipeImporter({
             <div className="flex flex-wrap gap-1.5">
               <a
                 href={outdoorRecipeSearchUrl(word)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  setAway(true);
-                  setReturned(false);
-                }}
+                {...linkProps}
+                onClick={goOut}
                 className="flex h-10 items-center gap-1 rounded-full border border-forest bg-forest px-3 text-sm text-paper"
               >
                 <Search className="size-3.5" aria-hidden />
@@ -531,12 +525,8 @@ export function RecipeImporter({
                 <a
                   key={site.name}
                   href={site.url(word.trim() || "キャンプ")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    setAway(true);
-                    setReturned(false);
-                  }}
+                  {...linkProps}
+                  onClick={goOut}
                   className="flex h-10 items-center gap-1 rounded-full border border-border bg-paper px-3 text-sm text-ink hover:border-forest/50"
                 >
                   {site.name}
@@ -550,7 +540,11 @@ export function RecipeImporter({
                 料理名」で検索します。どのサイトのレシピでも大丈夫です
               </li>
               <li>作りたいレシピのページで URL をコピー（共有 →「コピー」）</li>
-              <li>このタブに戻ると、取り込むボタンが出ます</li>
+              <li>
+                {sameTab
+                  ? "ブラウザの戻るボタンで戻ると、取り込むボタンが出ます"
+                  : "この画面に戻ると、取り込むボタンが出ます"}
+              </li>
             </ol>
           </div>
           <form
