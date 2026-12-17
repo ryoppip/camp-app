@@ -39,25 +39,25 @@ export function ShareNudge({
         "",
         ...details,
         "",
-        "下のリンクから持ち物決めよ🎒",
+        "下のリンクから準備しよ🎒",
         url,
       ].join("\n");
     }
     if (kind === "prepared") {
       return [
-        `「${questTitle}」持ち物そろった！👍`,
+        `「${questTitle}」準備そろった！👍`,
         "",
         ...details,
         "",
-        "下のリンクから自分の担当見てね🎒",
+        "下のリンクから確認してね🎒",
         url,
       ].join("\n");
     }
     return [
-      `「${questTitle}」の予定まだの人〜🙏`,
-      ...(names.length > 0 ? [`（${names.join("、")}）`] : []),
+      `「${questTitle}」予定合わせ中！🙏`,
+      ...(names.length > 0 ? [`（まだの人：${names.join("、")}）`] : []),
       "",
-      "下のリンクから行ける日入れてね⛺",
+      "下のリンクから入れてね⛺",
       url,
     ].join("\n");
   };
