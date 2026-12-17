@@ -56,6 +56,11 @@ async function GuildContent({ params, searchParams }: Props) {
           </FormAlert>
         </div>
       )}
+      {query.deleted && (
+        <div className="-mt-4 mb-6">
+          <FormAlert tone="success">クエストを削除しました。</FormAlert>
+        </div>
+      )}
       {query.joined && (
         <div className="-mt-4 mb-6">
           <FormAlert tone="success">ギルドに参加しました。</FormAlert>

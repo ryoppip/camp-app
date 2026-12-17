@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { z } from "zod";
 import type { DateAnswer } from "@/lib/schedule";
+import { PHOTO_BUCKET } from "@/lib/memories";
 import { createClient } from "@/lib/supabase/server";
 import {
   campsiteSchema,
@@ -154,6 +155,46 @@ export async function clearQuest(questId: string): Promise<ActionResult> {
   refreshQuest(questId);
   revalidatePath("/home");
   return { ok: true };
+}
+
+/**
+ * クエストを削除する（依頼主かギルドのオーナー）。
+ * 日程・持ち物・思い出などは DB で一緒に消える。写真のファイルだけは先に Storage から消す
+ */
+export async function deleteQuest(questId: string): Promise<ActionResult> {
+  await getCurrentUser();
+  if (!isUuid(questId)) return fail("クエストが見つかりません");
+  const supabase = await createClient();
+
+  const { data: allowed, error: checkError } = await supabase.rpc("can_delete_quest", {
+    p_quest_id: questId,
+  });
+  if (checkError || !allowed)
+    return fail("クエストを削除できるのは、依頼主かギルドのオーナーだけです");
+
+  const { data: quest } = await supabase
+    .from("quests")
+    .select("guild_id")
+    .eq("id", questId)
+    .maybeSingle();
+  if (!quest) return fail("クエストが見つかりません");
+
+  const { data: photos } = await supabase
+    .from("quest_photos")
+    .select("path, thumb_path")
+    .eq("quest_id", questId);
+  const paths = (photos ?? []).flatMap((p) => [p.path, p.thumb_path]);
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await supabase.storage.from(PHOTO_BUCKET).remove(paths.slice(i, i + 100));
+    if (error) return fail("写真を消せなかったので、クエストを削除できませんでした");
+  }
+
+  const { data, error } = await supabase.from("quests").delete().eq("id", questId).select("id");
+  if (error || data.length === 0) return fail("クエストを削除できませんでした");
+
+  revalidatePath("/home");
+  revalidatePath(`/guilds/${quest.guild_id}`, "layout");
+  redirect(`/guilds/${quest.guild_id}?deleted=1`);
 }
 
 // ---------------------------------------------------------------------

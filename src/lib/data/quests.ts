@@ -129,6 +129,8 @@ export type QuestDetail = QuestSummary & {
   /** 受注している場合の自分 */
   me: QuestMember | null;
   isLeader: boolean;
+  /** ギルドのオーナー（依頼主でなくてもクエストを削除できる） */
+  isGuildOwner: boolean;
   /** LINE で送る招待リンク（/q/<クエストID>/<ギルドの招待キー>） */
   invitePath: string;
   /** 決まったキャンプ場の候補 ID（未定なら null） */
@@ -163,6 +165,12 @@ export const getQuest = cache(
     };
     const summary = toSummary(row, userId);
     const me = summary.members.find((m) => m.userId === userId) ?? null;
+    const { data: membership } = await supabase
+      .from("guild_members")
+      .select("role")
+      .eq("guild_id", summary.guildId)
+      .eq("user_id", userId)
+      .maybeSingle();
 
     return {
       ...summary,
@@ -172,6 +180,7 @@ export const getQuest = cache(
       selectedPeriodId: row.selected_period_id,
       me,
       isLeader: me?.role === "leader",
+      isGuildOwner: membership?.role === "owner",
       invitePath: `/q/${row.id}/${row.guilds?.invite_code ?? ""}`,
       campsiteCandidateId: row.campsite_candidate_id,
     };

@@ -701,6 +701,7 @@ export type Database = {
       };
       back_to_period_step: { Args: { p_quest_id: string }; Returns: undefined };
       can_view_quest: { Args: { p_quest_id: string }; Returns: boolean };
+      can_delete_quest: { Args: { p_quest_id: string }; Returns: boolean };
       clear_quest: { Args: { p_quest_id: string }; Returns: undefined };
       decide_campsite_direct: {
         Args: { p_quest_id: string; p_name: string; p_url: string | null };

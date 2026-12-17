@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { CalendarDays, ChevronRight, Crown, Flag, Swords } from "lucide-react";
+import { CalendarDays, ChevronRight, Crown, Flag, Swords, Trash2 } from "lucide-react";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { FormAlert } from "@/components/form/form-parts";
 import { ActionButton } from "@/components/quest/action-button";
@@ -31,7 +31,7 @@ import { getMemoryNotes, getQuestPhotos } from "@/lib/data/memories";
 import type { QuestPhoto } from "@/lib/memories";
 import { BOOKING_LABEL, type BookingStatus } from "@/lib/site";
 import { isPersonal, type QuestItem } from "@/lib/gear";
-import { acceptQuest, clearQuest, leaveQuest, setRecruiting } from "../actions";
+import { acceptQuest, clearQuest, deleteQuest, leaveQuest, setRecruiting } from "../actions";
 
 export const metadata: Metadata = { title: "クエスト" };
 
@@ -162,6 +162,7 @@ async function QuestContent({ params, searchParams }: Props) {
             )}
 
           {quest.isLeader && <LeaderMenu quest={quest} />}
+          {(quest.isLeader || quest.isGuildOwner) && <DeleteQuestMenu quest={quest} />}
         </aside>
       </div>
     </>
@@ -647,6 +648,28 @@ function MemberList({ quest, view }: { quest: QuestDetail; view: ScheduleView | 
         </li>
       ))}
     </ul>
+  );
+}
+
+/** クエストの削除（依頼主かギルドのオーナー） */
+function DeleteQuestMenu({ quest }: { quest: QuestDetail }) {
+  return (
+    <section className="mt-6 rounded-xl border border-destructive/30 p-4">
+      <h2 className="text-sm font-medium text-ink">クエストを削除する</h2>
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+        日程の回答・キャンプ場・持ち物・写真・思い出もすべて消え、元に戻せません。
+        {!quest.isLeader && "ギルドのオーナーなので削除できます。"}
+      </p>
+      <ActionButton
+        action={deleteQuest.bind(null, quest.id)}
+        confirmMessage={`「${quest.title}」を削除します。日程の回答・持ち物・写真・思い出もすべて消え、元に戻せません。本当に削除しますか？`}
+        variant="outline"
+        className="mt-3 h-11 w-full border-destructive/40 bg-card text-destructive hover:bg-destructive/10 hover:text-destructive"
+      >
+        <Trash2 aria-hidden />
+        このクエストを削除する
+      </ActionButton>
+    </section>
   );
 }
 
