@@ -657,12 +657,12 @@ function DeleteQuestMenu({ quest }: { quest: QuestDetail }) {
     <section className="mt-6 rounded-xl border border-destructive/30 p-4">
       <h2 className="text-sm font-medium text-ink">クエストを削除する</h2>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        日程の回答・キャンプ場・持ち物・写真・思い出もすべて消え、元に戻せません。
+        日程の回答・キャンプ場・持ち物・割り勘は消え、元に戻せません。写真とひとことは、ギルドの思い出に残ります。
         {!quest.isLeader && "ギルドのオーナーなので削除できます。"}
       </p>
       <ActionButton
         action={deleteQuest.bind(null, quest.id)}
-        confirmMessage={`「${quest.title}」を削除します。日程の回答・持ち物・写真・思い出もすべて消え、元に戻せません。本当に削除しますか？`}
+        confirmMessage={`「${quest.title}」を削除します。日程の回答・持ち物・割り勘は消え、元に戻せません（写真とひとことはギルドの思い出に残ります）。本当に削除しますか？`}
         variant="outline"
         className="mt-3 h-11 w-full border-destructive/40 bg-card text-destructive hover:bg-destructive/10 hover:text-destructive"
       >

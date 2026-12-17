@@ -2,15 +2,17 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { Crown, Plus, ScrollText } from "lucide-react";
+import { ChevronRight, Crown, Plus, ScrollText } from "lucide-react";
 import { PageHeading } from "@/components/app/page-heading";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { FormAlert } from "@/components/form/form-parts";
+import { AlbumCard } from "@/components/memories/album-card";
 import { QuestCard } from "@/components/quest/quest-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/auth";
 import { getGuild } from "@/lib/data/guilds";
+import { getGuildMemoryAlbums } from "@/lib/data/memories";
 import { listGuildQuests } from "@/lib/data/quests";
 import { DeleteGuildPanel } from "./delete-guild-panel";
 import { GuestNotice } from "@/components/quest/guest-notice";
@@ -36,7 +38,10 @@ async function GuildContent({ params, searchParams }: Props) {
   if (!guild) notFound();
 
   const isOwner = guild.myRole === "owner";
-  const quests = await listGuildQuests(guild.id, user.id);
+  const [quests, albums] = await Promise.all([
+    listGuildQuests(guild.id, user.id),
+    getGuildMemoryAlbums(guild.id),
+  ]);
   const active = quests.filter((q) => q.status !== "cleared");
   const cleared = quests.filter((q) => q.status === "cleared");
 
@@ -117,6 +122,31 @@ async function GuildContent({ params, searchParams }: Props) {
                 {cleared.map((q) => (
                   <li key={q.id}>
                     <QuestCard quest={q} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* ギルドの思い出（クエストを削除しても残る） */}
+          {albums.length > 0 && (
+            <div className="mt-8">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-xs font-medium tracking-widest text-muted-foreground">
+                  ギルドの思い出
+                </h3>
+                <Link
+                  href={`/guilds/${guild.id}/memories`}
+                  className="inline-flex items-center text-xs text-forest hover:underline"
+                >
+                  すべて見る（{albums.length}回）
+                  <ChevronRight className="size-3.5" aria-hidden />
+                </Link>
+              </div>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                {albums.slice(0, 2).map((album) => (
+                  <li key={album.questId}>
+                    <AlbumCard guildId={guild.id} album={album} />
                   </li>
                 ))}
               </ul>

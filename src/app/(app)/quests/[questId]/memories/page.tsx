@@ -90,7 +90,7 @@ async function MemoriesContent({ params }: { params: Props["params"] }) {
             photos={photos}
             nameOf={nameOf}
             userId={user.id}
-            isLeader={quest.isLeader}
+            isLeader={quest.isLeader || quest.isGuildOwner}
           />
           {canWrite && <PhotoUploader questId={quest.id} />}
         </div>
@@ -105,7 +105,7 @@ async function MemoriesContent({ params }: { params: Props["params"] }) {
             notes={notes}
             userId={user.id}
             canWrite={canWrite}
-            isLeader={quest.isLeader}
+            isLeader={quest.isLeader || quest.isGuildOwner}
           />
         )}
       </Section>

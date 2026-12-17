@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { PHOTO_BUCKET } from "@/lib/memories";
 import { createClient } from "@/lib/supabase/server";
 import {
   fieldErrorsOf,
@@ -39,7 +40,10 @@ export async function goToJoin(_prev: FormState, formData: FormData): Promise<Fo
   const values = formValues(formData, ["code"]);
   const parsed = inviteCodeSchema.safeParse(values.code);
   if (!parsed.success) {
-    return { fieldErrors: { code: [parsed.error.issues[0]?.message ?? "招待キーが正しくありません"] }, values };
+    return {
+      fieldErrors: { code: [parsed.error.issues[0]?.message ?? "招待キーが正しくありません"] },
+      values,
+    };
   }
   redirect(`/join/${parsed.data}`);
 }
@@ -76,10 +80,30 @@ export type DeleteGuildResult = { ok: true } | { ok: false; error: string };
  * 掲示板のクエスト・受注・日程の回答も一緒に消える
  */
 export async function deleteGuild(guildId: string): Promise<DeleteGuildResult> {
-  await getCurrentUser();
+  const user = await getCurrentUser();
   if (!uuidSchema.safeParse(guildId).success) return { ok: false, error: "ギルドが見つかりません" };
 
   const supabase = await createClient();
+  // オーナーなら、思い出の写真のファイルを先に消す（行はギルドと一緒に消える）
+  const { data: guild } = await supabase
+    .from("guild_members")
+    .select("role")
+    .eq("guild_id", guildId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (guild?.role === "owner") {
+    const { data: photos } = await supabase
+      .from("quest_photos")
+      .select("path, thumb_path")
+      .eq("guild_id", guildId);
+    const paths = (photos ?? []).flatMap((p) => [p.path, p.thumb_path]);
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error } = await supabase.storage.from(PHOTO_BUCKET).remove(paths.slice(i, i + 100));
+      if (error) {
+        return { ok: false, error: "写真を消せなかったので、ギルドを削除できませんでした" };
+      }
+    }
+  }
   const { data, error } = await supabase.from("guilds").delete().eq("id", guildId).select("id");
   if (error) {
     return { ok: false, error: "ギルドを削除できませんでした。もう一度お試しください。" };

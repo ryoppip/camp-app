@@ -388,6 +388,26 @@ export type Database = {
           },
         ];
       };
+      memory_albums: {
+        Row: {
+          quest_id: string;
+          guild_id: string;
+          title: string;
+          start_date: string | null;
+          end_date: string | null;
+          deleted_at: string;
+        };
+        Insert: {
+          quest_id: string;
+          guild_id: string;
+          title: string;
+          start_date?: string | null;
+          end_date?: string | null;
+          deleted_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
       quest_expenses: {
         Row: {
           id: string;
@@ -626,6 +646,7 @@ export type Database = {
       };
       quest_photos: {
         Row: {
+          guild_id: string;
           id: string;
           quest_id: string;
           path: string;
@@ -637,6 +658,7 @@ export type Database = {
           created_at: string;
         };
         Insert: {
+          guild_id?: string;
           id?: string;
           quest_id: string;
           path: string;
@@ -662,6 +684,7 @@ export type Database = {
       };
       memory_notes: {
         Row: {
+          guild_id: string;
           id: string;
           quest_id: string;
           user_id: string | null;
@@ -669,6 +692,7 @@ export type Database = {
           created_at: string;
         };
         Insert: {
+          guild_id?: string;
           id?: string;
           quest_id: string;
           user_id?: string | null;

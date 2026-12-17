@@ -45,7 +45,7 @@ export function DeleteGuildPanel({
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
         メンバー全員がこのギルドに入れなくなり、
         {questCount > 0 ? `掲示板のクエスト${questCount}件と、` : ""}
-        日程の回答もすべて消えます。元に戻すことはできません。
+        日程の回答、ギルドの思い出（写真とひとこと）もすべて消えます。元に戻すことはできません。
       </p>
       <div className="mt-4 flex flex-col gap-1.5">
         <Label htmlFor="confirm-guild-name" className="text-xs text-ink">

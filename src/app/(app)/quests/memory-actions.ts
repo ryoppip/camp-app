@@ -19,6 +19,8 @@ function isUuid(...values: string[]) {
 
 function refresh(questId: string) {
   revalidatePath(`/quests/${questId}`, "layout");
+  // ギルドの思い出（削除したクエストのアルバムも）
+  revalidatePath("/guilds", "layout");
 }
 
 const photoFileSchema = z.object({
@@ -66,7 +68,7 @@ export async function registerPhotos(
   return { ok: true };
 }
 
-/** 写真を削除する（投稿した人か依頼主） */
+/** 写真を削除する（投稿した人・依頼主・ギルドのオーナー） */
 export async function deletePhoto(questId: string, photoId: string): Promise<ActionResult> {
   await getCurrentUser();
   if (!isUuid(questId, photoId)) return { ok: false, error: "写真が見つかりません" };
@@ -79,7 +81,7 @@ export async function deletePhoto(questId: string, photoId: string): Promise<Act
     .select("path, thumb_path");
   if (error) return { ok: false, error: "削除できませんでした" };
   if (data.length === 0) {
-    return { ok: false, error: "削除できるのは、投稿した人か依頼主だけです" };
+    return { ok: false, error: "削除できるのは、投稿した人・依頼主・ギルドのオーナーだけです" };
   }
   await supabase.storage.from(PHOTO_BUCKET).remove(data.flatMap((p) => [p.path, p.thumb_path]));
   refresh(questId);
@@ -121,7 +123,7 @@ export async function addMemoryNote(
   return { savedAt: Date.now() };
 }
 
-/** ひとことを削除する（書いた人か依頼主） */
+/** ひとことを削除する（書いた人・依頼主・ギルドのオーナー） */
 export async function deleteMemoryNote(questId: string, noteId: string): Promise<ActionResult> {
   await getCurrentUser();
   if (!isUuid(questId, noteId)) return { ok: false, error: "見つかりません" };
@@ -133,7 +135,8 @@ export async function deleteMemoryNote(questId: string, noteId: string): Promise
     .eq("quest_id", questId)
     .select("id");
   if (error) return { ok: false, error: "削除できませんでした" };
-  if (data.length === 0) return { ok: false, error: "削除できるのは、書いた人か依頼主だけです" };
+  if (data.length === 0)
+    return { ok: false, error: "削除できるのは、書いた人・依頼主・ギルドのオーナーだけです" };
   refresh(questId);
   return { ok: true };
 }
