@@ -37,6 +37,9 @@ declare
   v_cand uuid;
   v_item_a uuid;
   v_item_b uuid;
+  v_recipe uuid;
+  v_ing uuid;
+  v_exp_a uuid;
   n integer;
   r jsonb := '[]'::jsonb;
   i integer := 0;
@@ -101,6 +104,16 @@ begin
     perform public.join_guild_by_code(v_code);
     perform public._rls_logout(v_admin);
 
+    -- A：レシピと割り勘を記録する（B が受注した後）
+    perform public._rls_login(v_a);
+    v_recipe := public.add_quest_recipe(
+      v_q1, カレー, https://example.com/r, null, 4人分,
+      [name:玉ねぎ]::jsonb
+    );
+    select id into v_ing from public.quest_recipe_ingredients where recipe_id = v_recipe;
+    v_exp_a := public.add_quest_expense(v_q1, キャンプ場代, 4000, v_a, array[v_a, v_b]);
+    perform public._rls_logout(v_admin);
+
     -- -----------------------------------------------------------------
     -- C（関係ないギルドの人）：ギルド1のものは何も見えない・書けない
     -- -----------------------------------------------------------------
@@ -145,6 +158,26 @@ begin
     exception when others then v_err := sqlerrm;
     end;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', '他のギルドの人：写真をアップロードできない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, 'アップロードできてしまった'), 'ok', v_err is not null);
+    select count(*) into n from public.quest_recipes where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '他のギルドの人：レシピが見えない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    select count(*) into n from public.quest_recipe_ingredients where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '他のギルドの人：レシピの材料が見えない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    select count(*) into n from public.quest_expenses where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '他のギルドの人：割り勘が見えない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    select count(*) into n from public.quest_expense_shares where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '他のギルドの人：割り勘の割る人が見えない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    v_err := null;
+    begin
+      perform public.add_quest_expense(v_q1, 'あやしい費用', 100, v_c, array[v_c]);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '他のギルドの人：割り勘を記録できない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '記録できてしまった'), 'ok', v_err is not null);
+    v_err := null;
+    begin
+      perform public.add_quest_recipe(v_q1, 'あやしい料理', 'https://example.com/x', null, null, '[]'::jsonb);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '他のギルドの人：レシピを取り込めない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '取り込めてしまった'), 'ok', v_err is not null);
 
     perform public._rls_logout(v_admin);
 
@@ -175,6 +208,20 @@ begin
     update public.quest_sites set notes = '書き換え' where quest_id = v_q1;
     get diagnostics n = row_count;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', 'ギルドの仲間（未受注）：予約の情報を変えられない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    select count(*) into n from public.quest_expenses where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'ギルドの仲間（未受注）：割り勘が見える', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+    v_err := null;
+    begin
+      perform public.add_quest_expense(v_q1, '飲み物', 500, v_a, array[v_a]);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'ギルドの仲間（未受注）：割り勘を記録できない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '記録できてしまった'), 'ok', v_err is not null);
+    update public.quest_recipe_ingredients set is_done = true where id = v_ing;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'ギルドの仲間（未受注）：材料の「買った」を付けられない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    delete from public.quests where id = v_q1;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'ギルドの仲間（未受注）：クエストを削除できない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
 
     perform public._rls_logout(v_admin);
 
@@ -232,6 +279,42 @@ begin
     exception when others then v_err := sqlerrm;
     end;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：写真をアップロードできる', 'e', 'できる', 'a', coalesce('拒否：' || v_err, 'できた'), 'ok', v_err is null);
+    v_err := null;
+    begin
+      perform public.add_quest_expense(v_q1, '買い出し', 3000, v_b, array[v_a, v_b]);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：割り勘を記録できる', 'e', 'できる', 'a', coalesce('拒否：' || v_err, 'できた'), 'ok', v_err is null);
+    v_err := null;
+    begin
+      perform public.add_quest_expense(v_q1, '飲み物', 500, v_d, array[v_a, v_b]);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：受注していない人を「払った人」にできない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '記録できてしまった'), 'ok', v_err is not null);
+    v_err := null;
+    begin
+      perform public.add_quest_expense(v_q1, '飲み物', 500, v_b, array[v_b, v_d]);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：受注していない人を「割る人」にできない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '記録できてしまった'), 'ok', v_err is not null);
+    v_err := null;
+    begin
+      perform public.update_quest_expense(v_exp_a, '書き換え', 1, v_b, array[v_b]);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：他人の割り勘の記録を直せない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '直せてしまった'), 'ok', v_err is not null);
+    delete from public.quest_expenses where id = v_exp_a;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：他人の割り勘の記録を消せない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    update public.quest_recipe_ingredients set is_done = true where id = v_ing;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：材料の「買った」を付けられる', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+    delete from public.quest_recipes where id = v_recipe;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：他人が取り込んだレシピを削除できない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    delete from public.quests where id = v_q1;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：クエストを削除できない（依頼主とオーナーだけ）', 'e', '0件', 'a', n || '件', 'ok', n = 0);
 
     perform public._rls_logout(v_admin);
 
@@ -242,6 +325,33 @@ begin
     delete from public.quest_items where id = v_item_b;
     get diagnostics n = row_count;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', '依頼主：受注した人の持ち物を削除できる', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+    delete from public.quests where id = v_q1;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '依頼主：クエストを削除できる', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+    perform public._rls_logout(v_admin);
+
+    -- -----------------------------------------------------------------
+    -- クエストを削除した後：思い出はギルドに残る
+    -- -----------------------------------------------------------------
+    perform public._rls_login(v_d);
+    select count(*) into n from public.memory_notes where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '削除後・ギルドの仲間：ひとことが残っていて見える', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+    select count(*) into n from public.quest_photos where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '削除後・ギルドの仲間：写真が残っていて見える', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+    select count(*) into n from public.memory_albums where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '削除後・ギルドの仲間：アルバム（題名と日程）が見える', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+    select count(*) into n from public.quest_expenses where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '削除後：割り勘はクエストと一緒に消える', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    delete from public.memory_notes where quest_id = v_q1;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '削除後・ギルドの仲間：他人のひとことを消せない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    perform public._rls_logout(v_admin);
+
+    perform public._rls_login(v_c);
+    select count(*) into n from public.memory_albums where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '削除後・他のギルドの人：アルバムが見えない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    select count(*) into n from public.memory_notes where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '削除後・他のギルドの人：ひとことが見えない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
     perform public._rls_logout(v_admin);
 
     -- -----------------------------------------------------------------
