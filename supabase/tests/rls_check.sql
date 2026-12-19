@@ -107,11 +107,11 @@ begin
     -- A：レシピと割り勘を記録する（B が受注した後）
     perform public._rls_login(v_a);
     v_recipe := public.add_quest_recipe(
-      v_q1, カレー, https://example.com/r, null, 4人分,
-      [name:玉ねぎ]::jsonb
+      v_q1, 'カレー', 'https://example.com/r', null, '4人分',
+      '[{"name":"玉ねぎ","amount":"1個"}]'::jsonb
     );
     select id into v_ing from public.quest_recipe_ingredients where recipe_id = v_recipe;
-    v_exp_a := public.add_quest_expense(v_q1, キャンプ場代, 4000, v_a, array[v_a, v_b]);
+    v_exp_a := public.add_quest_expense(v_q1, 'キャンプ場代', 4000, v_a, array[v_a, v_b]);
     perform public._rls_logout(v_admin);
 
     -- -----------------------------------------------------------------
