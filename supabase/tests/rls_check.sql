@@ -188,7 +188,7 @@ begin
 
     select count(*) into n from public.quests where id = v_q1;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', 'ギルドの仲間（未受注）：クエストが見える', 'e', '1件', 'a', n || '件', 'ok', n = 1);
-    select count(*) into n from public.quest_items where quest_id = v_q1;
+    select count(*) into n from public.quest_items where id = v_item_a;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', 'ギルドの仲間（未受注）：持ち物が見える', 'e', '1件', 'a', n || '件', 'ok', n = 1);
 
     v_err := null;
