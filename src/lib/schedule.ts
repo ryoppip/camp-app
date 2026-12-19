@@ -297,6 +297,60 @@ export function rangeAvailability(
   return { yes, maybe };
 }
 
+export type RangeSuggestion = {
+  start: string;
+  end: string;
+  /** 全日程に ◎ で行ける人 / △ が混ざる人 */
+  yes: string[];
+  maybe: string[];
+  /** 土日・祝日の日数 */
+  offDays: number;
+};
+
+/**
+ * 集計から、決めやすい日程（nights 泊。日帰りは 0）を良い順に出す。
+ * 候補の期間の中で、全日程に行ける人（◎ = 2点、△ = 1点）が多い順、同じなら土日・祝日が多い順、
+ * それも同じなら早い順。重なる日程は出さない。今日より前の日は除く。
+ */
+export function suggestRanges(
+  candidates: { id: string; startDate: string | null; endDate: string | null }[],
+  memberIds: string[],
+  responses: DayResponse[],
+  nights: number,
+  today: string,
+  limit = 3,
+): RangeSuggestion[] {
+  const daySet = new Set<string>();
+  for (const c of candidates) {
+    if (!c.startDate) continue;
+    for (const d of daysBetween(c.startDate, c.endDate)) if (d >= today) daySet.add(d);
+  }
+  const all: (RangeSuggestion & { score: number })[] = [];
+  for (const start of [...daySet].sort()) {
+    const end = addDays(start, nights);
+    const days = daysBetween(start, end);
+    if (!days.every((d) => daySet.has(d))) continue;
+    const { yes, maybe } = rangeAvailability(start, end, candidates, memberIds, responses);
+    if (yes.length + maybe.length === 0) continue;
+    all.push({
+      start,
+      end,
+      yes,
+      maybe,
+      offDays: days.filter(isDayOff).length,
+      score: yes.length * 2 + maybe.length,
+    });
+  }
+  all.sort((a, b) => b.score - a.score || b.offDays - a.offDays || a.start.localeCompare(b.start));
+  const picked: RangeSuggestion[] = [];
+  for (const r of all) {
+    if (picked.some((p) => r.start <= p.end && p.start <= r.end)) continue;
+    picked.push({ start: r.start, end: r.end, yes: r.yes, maybe: r.maybe, offDays: r.offDays });
+    if (picked.length >= limit) break;
+  }
+  return picked;
+}
+
 /** カレンダー表示用：日付を週ごと（日曜始まり）に並べる。期間外は null */
 export function calendarWeeks(days: string[]): (string | null)[][] {
   if (days.length === 0) return [];

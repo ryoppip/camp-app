@@ -35,6 +35,7 @@ declare
   v_code text;
   v_q1 uuid;
   v_q2 uuid;
+  v_q3 uuid;
   v_cand uuid;
   v_item_a uuid;
   v_item_b uuid;
@@ -179,6 +180,8 @@ begin
     exception when others then v_err := sqlerrm;
     end;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', '他のギルドの人：レシピを取り込めない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '取り込めてしまった'), 'ok', v_err is not null);
+    select count(*) into n from public.quest_item_ideas where quest_id = v_q1;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '他のギルドの人：あると便利なものが見えない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
 
     perform public._rls_logout(v_admin);
 
@@ -223,6 +226,9 @@ begin
     delete from public.quests where id = v_q1;
     get diagnostics n = row_count;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', 'ギルドの仲間（未受注）：クエストを削除できない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    delete from public.quest_item_ideas where quest_id = v_q1;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'ギルドの仲間（未受注）：あると便利なものを消せない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
 
     perform public._rls_logout(v_admin);
 
@@ -326,6 +332,17 @@ begin
     delete from public.quest_items where id = v_item_b;
     get diagnostics n = row_count;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', '依頼主：受注した人の持ち物を削除できる', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+    select count(*) into n from public.quest_item_ideas where quest_id = v_q1 and name = '寝袋';
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '削除した持ち物は、あると便利なものに入る', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+    v_err := null;
+    begin
+      insert into public.quest_item_ideas (quest_id, kind, category, name) values (v_q1, 'gear', 'その他', 'こっそり');
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '依頼主：あると便利なものに直接は追加できない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '追加できてしまった'), 'ok', v_err is not null);
+    delete from public.quest_item_ideas where quest_id = v_q1 and name = '寝袋';
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '依頼主：あると便利なものから消せる', 'e', '1件', 'a', n || '件', 'ok', n = 1);
     delete from public.quests where id = v_q1;
     get diagnostics n = row_count;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', '依頼主：クエストを削除できる', 'e', '1件', 'a', n || '件', 'ok', n = 1);
@@ -421,6 +438,19 @@ begin
     exception when others then v_err := sqlerrm;
     end;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', '引き継げる人がいない依頼主：抜けられない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '抜けられてしまった'), 'ok', v_err is not null);
+
+    -- 日帰り（デイキャンプ）のクエスト
+    v_q3 := public.create_quest(
+      v_g1, 'RLSテスト 日帰り', null, 'fixed', null, '2027-03-06', '2027-03-08',
+      '[]'::jsonb, '[]'::jsonb, true
+    );
+    select count(*) into n from public.quests
+    where id = v_q3 and is_day_trip and start_date = '2027-03-06' and end_date = '2027-03-06';
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '日帰り：日程は 1 日になる', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+    select count(*) into n from public.quest_items where quest_id = v_q3 and name = '寝袋（シュラフ）';
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '日帰り：寝袋は最初の持ち物に入らない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    select count(*) into n from public.quest_item_ideas where quest_id = v_q3 and name = '寝袋（シュラフ）';
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '日帰り：寝袋はあると便利なものに入る', 'e', '1件', 'a', n || '件', 'ok', n = 1);
     perform public._rls_logout(v_admin);
 
     -- -----------------------------------------------------------------

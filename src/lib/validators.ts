@@ -199,6 +199,7 @@ export const questSchema = z
   .object({
     ...questTextFields,
     scheduleMode: z.enum(["fixed", "poll"], "日程の決め方を選んでください"),
+    stayType: z.enum(["overnight", "day"], "泊まりか日帰りかを選んでください"),
     /** 定員（空なら制限なし） */
     capacity: z
       .string()
@@ -228,7 +229,7 @@ export const questSchema = z
     if (q.scheduleMode === "fixed") {
       if (!q.startDate) {
         ctx.addIssue({ code: "custom", path: ["startDate"], message: "初日を選んでください" });
-      } else if (q.endDate && q.endDate < q.startDate) {
+      } else if (q.stayType !== "day" && q.endDate && q.endDate < q.startDate) {
         ctx.addIssue({
           code: "custom",
           path: ["endDate"],

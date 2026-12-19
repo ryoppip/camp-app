@@ -80,6 +80,7 @@ export async function createQuest(
     "title",
     "description",
     "scheduleMode",
+    "stayType",
     "capacity",
     "startDate",
     "endDate",
@@ -115,6 +116,7 @@ export async function createQuest(
 
   const q = parsed.data;
   const fixed = q.scheduleMode === "fixed";
+  const dayTrip = q.stayType === "day";
   const supabase = await createClient();
   const { data: questId, error } = await supabase.rpc("create_quest", {
     p_guild_id: guildId,
@@ -123,9 +125,10 @@ export async function createQuest(
     p_schedule_mode: q.scheduleMode,
     p_capacity: q.capacity,
     p_start_date: fixed ? q.startDate || null : null,
-    p_end_date: fixed ? q.endDate || q.startDate || null : null,
+    p_end_date: fixed ? (dayTrip ? q.startDate : q.endDate || q.startDate) || null : null,
     p_periods: fixed ? [] : q.periods,
     p_campsites: q.campsites,
+    p_day_trip: dayTrip,
   });
   if (error || !questId) {
     return { error: "クエストを貼り出せませんでした。もう一度お試しください。", values };

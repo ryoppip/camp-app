@@ -16,20 +16,11 @@ export const ITEM_CATEGORIES: Record<ItemKind, string[]> = {
   shopping: ["料理", "食材", "飲み物", "消耗品", "その他"],
 };
 
-/** あると便利なもの（必須ではないもの。タップで追加できる） */
-export const ITEM_TEMPLATES: { kind: ItemKind; category: string; name: string }[] = [
-  { kind: "gear", category: "テント・寝泊まり用品", name: "タープ" },
-  { kind: "gear", category: "テント・寝泊まり用品", name: "ヘッドライト" },
-  { kind: "gear", category: "調理・食事用品", name: "バーナー" },
-  { kind: "gear", category: "調理・食事用品", name: "クッカー" },
-  { kind: "gear", category: "その他", name: "軍手" },
-  { kind: "shopping", category: "食材", name: "肉" },
-  { kind: "shopping", category: "食材", name: "野菜" },
-  { kind: "shopping", category: "食材", name: "米・パン" },
-  { kind: "shopping", category: "飲み物", name: "飲み物" },
-  { kind: "shopping", category: "飲み物", name: "氷" },
-  { kind: "shopping", category: "消耗品", name: "紙皿・紙コップ" },
-];
+/**
+ * あると便利なもの（タップで追加できる）。クエストごとに DB（quest_item_ideas）にあり、
+ * 持ち物・買い出しを削除するとここに入る。参加している人はここからも削除できる
+ */
+export type ItemIdea = { id: string; kind: ItemKind; category: string; name: string };
 
 export type QuestItem = {
   id: string;

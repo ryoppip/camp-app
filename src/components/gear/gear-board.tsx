@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { Check, ChefHat, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { Check, ChefHat, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,12 +12,18 @@ import {
   isPersonal,
   ITEM_CATEGORIES,
   ITEM_KIND_LABEL,
-  ITEM_TEMPLATES,
+  type ItemIdea,
   type ItemKind,
   type QuestItem,
   type QuestRecipe,
 } from "@/lib/gear";
-import { addItem, deleteItem, setItemAssignee, setItemDone } from "@/app/(app)/quests/item-actions";
+import {
+  addItem,
+  deleteItem,
+  deleteItemIdea,
+  setItemAssignee,
+  setItemDone,
+} from "@/app/(app)/quests/item-actions";
 import { RecipeCards, RecipeImporter } from "./recipes";
 
 type Member = { userId: string; displayName: string };
@@ -27,6 +33,15 @@ type Change =
   | { type: "assign"; id: string; userId: string; on: boolean }
   | { type: "done"; id: string; done: boolean }
   | { type: "delete"; id: string };
+
+type IdeaChange = { type: "add"; idea: ItemIdea } | { type: "remove"; id: string };
+
+function applyIdea(ideas: ItemIdea[], c: IdeaChange): ItemIdea[] {
+  if (c.type === "remove") return ideas.filter((i) => i.id !== c.id);
+  return ideas.some((i) => i.kind === c.idea.kind && i.name === c.idea.name)
+    ? ideas
+    : [...ideas, c.idea];
+}
 
 function apply(items: QuestItem[], c: Change): QuestItem[] {
   switch (c.type) {
@@ -61,6 +76,7 @@ const selectClass =
 export function GearBoard({
   questId,
   items: serverItems,
+  ideas: serverIdeas,
   recipes,
   members,
   userId,
@@ -77,6 +93,8 @@ export function GearBoard({
   sharePath: string;
   questId: string;
   items: QuestItem[];
+  /** あると便利なもの（削除した持ち物もここに入る） */
+  ideas: ItemIdea[];
   recipes: QuestRecipe[];
   members: Member[];
   userId: string;
@@ -85,6 +103,7 @@ export function GearBoard({
   isLeader: boolean;
 }) {
   const [items, change] = useOptimistic(serverItems, apply);
+  const [ideas, changeIdea] = useOptimistic(serverIdeas, applyIdea);
   const [, startTransition] = useTransition();
   const [kind, setKind] = useState<ItemKind>(initialKind);
   const [mineOnly, setMineOnly] = useState(false);
@@ -138,7 +157,14 @@ export function GearBoard({
     })
     .filter((line): line is string => line !== null);
   const names = new Set(ofKind.map((i) => i.name));
-  const templates = ITEM_TEMPLATES.filter((t) => t.kind === kind && !names.has(t.name));
+  const templates = ideas.filter((t) => t.kind === kind && !names.has(t.name));
+
+  const removeIdea = (idea: ItemIdea) =>
+    startTransition(async () => {
+      changeIdea({ type: "remove", id: idea.id });
+      const r = await deleteItemIdea(questId, idea.id);
+      if (!r.ok) toast.error(r.error);
+    });
 
   const add = (input: {
     category: string;
@@ -446,9 +472,19 @@ export function GearBoard({
                               ) {
                                 return;
                               }
-                              run({ type: "delete", id: item.id }, () =>
-                                deleteItem(questId, item.id),
-                              );
+                              run({ type: "delete", id: item.id }, async () => {
+                                // 削除したものは「あると便利なもの」に入る
+                                changeIdea({
+                                  type: "add",
+                                  idea: {
+                                    id: `temp-${item.id}`,
+                                    kind: item.kind,
+                                    category: item.category,
+                                    name: item.name,
+                                  },
+                                });
+                                return deleteItem(questId, item.id);
+                              });
                             }}
                           >
                             <Trash2 aria-hidden />
@@ -509,21 +545,37 @@ export function GearBoard({
                   ? "よく買うもの（タップで追加）"
                   : "あると便利なもの（タップで追加。担当はあとで決められます）"}
               </p>
-              <div className="flex flex-wrap gap-1.5">
+              <ul className="flex flex-wrap gap-1.5">
                 {templates.map((t) => (
-                  <button
-                    key={t.name}
-                    type="button"
-                    onClick={() =>
-                      add({ category: t.category, name: t.name, quantity: "", assigneeId: null })
-                    }
-                    className="flex h-9 items-center gap-1 rounded-full border border-border bg-card px-3 text-sm text-ink hover:border-forest/50"
+                  <li
+                    key={t.id}
+                    className="flex h-9 items-center rounded-full border border-border bg-card text-sm text-ink hover:border-forest/50"
                   >
-                    <Plus className="size-3.5 text-forest" aria-hidden />
-                    {t.name}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        add({ category: t.category, name: t.name, quantity: "", assigneeId: null })
+                      }
+                      className="flex h-full items-center gap-1 pr-1 pl-3"
+                    >
+                      <Plus className="size-3.5 text-forest" aria-hidden />
+                      {t.name}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${t.name}を候補から消す`}
+                      disabled={t.id.startsWith("temp-")}
+                      onClick={() => removeIdea(t)}
+                      className="flex h-full w-8 items-center justify-center rounded-r-full text-muted-foreground hover:text-destructive disabled:opacity-40"
+                    >
+                      <X className="size-3.5" aria-hidden />
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
+              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                リストから削除したものもここに入ります。× で候補から消せます。
+              </p>
             </div>
           )}
         </>

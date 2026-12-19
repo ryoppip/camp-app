@@ -25,6 +25,8 @@ export type QuestSummary = {
   capacity: number | null;
   startDate: string | null;
   endDate: string | null;
+  /** デイキャンプ（日帰り） */
+  isDayTrip: boolean;
   createdAt: string;
   leader: QuestMember | null;
   members: QuestMember[];
@@ -32,7 +34,7 @@ export type QuestSummary = {
 };
 
 const SUMMARY_COLUMNS =
-  "id, guild_id, title, schedule_mode, status, recruiting, capacity, start_date, end_date, created_at, guilds ( name ), quest_members ( user_id, role, joined_at, profiles ( display_name, avatar_url ) )";
+  "id, guild_id, title, schedule_mode, status, recruiting, capacity, start_date, end_date, is_day_trip, created_at, guilds ( name ), quest_members ( user_id, role, joined_at, profiles ( display_name, avatar_url ) )";
 
 type SummaryRow = {
   id: string;
@@ -44,6 +46,7 @@ type SummaryRow = {
   capacity: number | null;
   start_date: string | null;
   end_date: string | null;
+  is_day_trip: boolean;
   created_at: string;
   guilds: { name: string } | null;
   quest_members: {
@@ -79,6 +82,7 @@ function toSummary(row: SummaryRow, userId: string): QuestSummary {
     capacity: row.capacity,
     startDate: row.start_date,
     endDate: row.end_date,
+    isDayTrip: row.is_day_trip,
     createdAt: row.created_at,
     leader: members.find((m) => m.role === "leader") ?? null,
     members,

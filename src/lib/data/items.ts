@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import type { QuestItem, QuestRecipe } from "@/lib/gear";
+import type { ItemIdea, QuestItem, QuestRecipe } from "@/lib/gear";
 
 /** クエストの持ち物・買い出し（追加した順） */
 export const getQuestItems = cache(async (questId: string): Promise<QuestItem[]> => {
@@ -29,6 +29,19 @@ export const getQuestItems = cache(async (questId: string): Promise<QuestItem[]>
     isPreset: r.is_preset,
     createdBy: r.created_by,
   }));
+});
+
+/** あると便利なもの（入った順） */
+export const getQuestItemIdeas = cache(async (questId: string): Promise<ItemIdea[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("quest_item_ideas")
+    .select("id, kind, category, name")
+    .eq("quest_id", questId)
+    .order("created_at")
+    .order("name");
+  if (error) throw error;
+  return data;
 });
 
 /** 買い出しに取り込んだレシピ（取り込んだ順）と材料 */

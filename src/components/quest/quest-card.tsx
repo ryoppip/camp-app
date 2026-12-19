@@ -14,9 +14,7 @@ export function QuestCard({
   showGuild?: boolean;
 }) {
   const memberCount = quest.members.length;
-  const when = quest.startDate
-    ? formatRange(quest.startDate, quest.endDate)
-    : "参加者で日程調整";
+  const when = quest.startDate ? formatRange(quest.startDate, quest.endDate) : "参加者で日程調整";
 
   return (
     <Link
@@ -41,15 +39,17 @@ export function QuestCard({
             依頼主 {quest.leader?.displayName ?? "—"}
           </p>
         </div>
-        <RecruitStamp
-          quest={{ ...quest, memberCount }}
-          className="mt-2"
-        />
+        <RecruitStamp quest={{ ...quest, memberCount }} className="mt-2" />
       </div>
 
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-t border-dashed border-[#d9cba9] pt-3 text-sm">
         <dt className="text-xs text-muted-foreground">時期</dt>
-        <dd className="text-ink">{when}</dd>
+        <dd className="text-ink">
+          {when}
+          <span className="ml-1.5 text-xs text-muted-foreground">
+            {quest.isDayTrip ? "日帰り" : "泊まり"}
+          </span>
+        </dd>
         <dt className="text-xs text-muted-foreground">参加</dt>
         <dd className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-2 text-ink">

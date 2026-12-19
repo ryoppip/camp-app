@@ -23,7 +23,7 @@ import {
   type CampsiteVote,
   type QuestDetail,
 } from "@/lib/data/quests";
-import { QUEST_STAGES, recruitLabel } from "@/lib/quest";
+import { QUEST_STAGES, recruitLabel, STAY_LABEL, stayOf } from "@/lib/quest";
 import { formatDecided, formatNights, formatRange } from "@/lib/schedule";
 import { buildScheduleView, type ScheduleView } from "@/lib/schedule-view";
 import { getQuestItems } from "@/lib/data/items";
@@ -398,6 +398,8 @@ function QuestSheet({
       <dl className="mt-3 grid grid-cols-[4.5rem_1fr] gap-x-3 gap-y-2.5 text-sm">
         <dt className="text-xs leading-5 text-muted-foreground">依頼主</dt>
         <dd className="text-ink">{quest.leader?.displayName ?? "—"}</dd>
+        <dt className="text-xs leading-5 text-muted-foreground">種類</dt>
+        <dd className="text-ink">{STAY_LABEL[stayOf(quest)]}</dd>
         <dt className="text-xs leading-5 text-muted-foreground">時期</dt>
         <dd className="text-ink">{when}</dd>
         <dt className="text-xs leading-5 text-muted-foreground">場所</dt>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CalendarCheck, CalendarSearch, MapPin, X } from "lucide-react";
+import { CalendarCheck, CalendarSearch, MapPin, Sun, Tent, X } from "lucide-react";
 import { CampsiteInputs } from "@/components/quest/campsite-forms";
 import { isNapCampUrl } from "@/lib/campsite-link";
 import { PeriodSlots } from "@/components/quest/period-picker";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import type { ScheduleMode } from "@/lib/quest";
+import { STAY_LABEL, type ScheduleMode, type StayType } from "@/lib/quest";
 import { PRESET_PERIODS, type PeriodDraft, type YMD } from "@/lib/schedule";
 import type { FormState } from "@/lib/validators";
 import { createQuest } from "@/app/(app)/quests/actions";
@@ -34,6 +34,11 @@ const MODES: { value: ScheduleMode; title: string; body: string; icon: typeof Ca
   },
 ];
 
+const STAYS: { value: StayType; body: string; icon: typeof Tent }[] = [
+  { value: "overnight", body: "テントやコテージに泊まる", icon: Tent },
+  { value: "day", body: "日帰りで、BBQ や焚き火を楽しむ", icon: Sun },
+];
+
 export function CreateQuestForm({
   guildId,
   today,
@@ -50,6 +55,10 @@ export function CreateQuestForm({
   const [mode, setMode] = useState<ScheduleMode>(
     (state.values?.scheduleMode as ScheduleMode | undefined) ?? "poll",
   );
+  const [stay, setStay] = useState<StayType>(
+    (state.values?.stayType as StayType | undefined) ?? "overnight",
+  );
+  const dayTrip = stay === "day";
   const [periods, setPeriods] = useState<PeriodDraft[]>([]);
   const [campsites, setCampsites] = useState<{ name: string; url: string }[]>([]);
   const [startDate, setStartDate] = useState(state.values?.startDate ?? "");
@@ -68,6 +77,40 @@ export function CreateQuestForm({
         errors={state.fieldErrors?.title}
         required
       />
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 text-sm font-medium text-ink">泊まり・日帰り</legend>
+        <div role="radiogroup" aria-label="泊まり・日帰り" className="grid grid-cols-2 gap-2">
+          {STAYS.map(({ value, body, icon: Icon }) => {
+            const selected = stay === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setStay(value)}
+                className={cn(
+                  "flex flex-col items-start gap-1.5 rounded-xl border px-3 py-3 text-left transition-colors",
+                  selected
+                    ? "border-forest bg-forest-soft/60 ring-1 ring-forest/30"
+                    : "border-border bg-card hover:bg-forest-soft/30",
+                )}
+              >
+                <Icon
+                  className={cn("size-5", selected ? "text-forest" : "text-muted-foreground")}
+                  aria-hidden
+                />
+                <span className="text-sm font-medium text-ink">
+                  {STAY_LABEL[value]}
+                </span>
+                <span className="text-xs leading-relaxed text-muted-foreground">{body}</span>
+              </button>
+            );
+          })}
+        </div>
+        <input type="hidden" name="stayType" value={stay} />
+      </fieldset>
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 text-sm font-medium text-ink">日程の決め方</legend>
@@ -111,10 +154,10 @@ export function CreateQuestForm({
       {mode === "fixed" ? (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium text-ink">日程</legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={cn("grid gap-2", dayTrip ? "grid-cols-1" : "grid-cols-2")}>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="field-startDate" className="text-xs text-muted-foreground">
-                初日
+                {dayTrip ? "日にち" : "初日"}
               </Label>
               <Input
                 id="field-startDate"
@@ -129,7 +172,7 @@ export function CreateQuestForm({
                 className={inputClass}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className={cn("flex flex-col gap-1.5", dayTrip && "hidden")}>
               <Label htmlFor="field-endDate" className="text-xs text-muted-foreground">
                 最終日
               </Label>

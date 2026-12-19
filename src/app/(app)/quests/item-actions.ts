@@ -114,6 +114,23 @@ export async function deleteItem(questId: string, itemId: string): Promise<Actio
   return { ok: true };
 }
 
+/** あると便利なものから消す（受注した人） */
+export async function deleteItemIdea(questId: string, ideaId: string): Promise<ActionResult> {
+  await getCurrentUser();
+  if (!isUuid(questId, ideaId)) return fail("見つかりません");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("quest_item_ideas")
+    .delete()
+    .eq("id", ideaId)
+    .eq("quest_id", questId)
+    .select("id");
+  if (error) return fail("削除できませんでした");
+  if (data.length === 0) return fail("削除できるのは、このクエストに参加している人だけです");
+  refresh(questId);
+  return { ok: true };
+}
+
 /** 買い出しの「買った」を付ける・外す（受注した人） */
 export async function setItemDone(
   questId: string,

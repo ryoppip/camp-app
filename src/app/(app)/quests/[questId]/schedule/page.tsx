@@ -31,6 +31,7 @@ import {
 import {
   ANSWER_LABEL,
   dayAvailability,
+  toYmdString,
   formatDecided,
   formatNights,
   formatRange,
@@ -527,11 +528,6 @@ async function LeaderTools({
   campsites: CampsitePoll;
 }) {
   const today = await todayInJapan();
-  const memberIds = quest.members.map((m) => m.userId);
-  // 全員が行ける最初の日を、決定フォームの初日の候補にする
-  const firstAllOk = view.candidates
-    .flatMap((c) => dayAvailability(c, memberIds, view.responses))
-    .find((d) => d.yes.length + d.maybe.length === memberIds.length)?.date;
   const canAddCampsite = !quest.campsiteCandidateId && campsites.candidates.length < 5;
 
   if (!polling && !canAddCampsite) return null;
@@ -544,14 +540,15 @@ async function LeaderTools({
         <div>
           <h3 className="text-sm font-medium text-ink">日程を決める</h3>
           <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
-            上の「日ごとに行ける人」を見て、初日と最終日を選んでください。選んだ日程に全日程行ける人の数が出ます。
+            みんなの回答から、行ける人が多い日程をおすすめします。タップで選んで「この日程に決定」を押してください。日付を自分で選ぶこともできます。
           </p>
           <DecideDatesForm
             questId={quest.id}
             candidates={view.candidates}
             members={quest.members}
             responses={view.responses}
-            defaultStart={firstAllOk}
+            dayTrip={quest.isDayTrip}
+            today={toYmdString(today)}
           />
         </div>
       )}

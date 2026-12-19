@@ -6,7 +6,7 @@ import { GearBoard } from "@/components/gear/gear-board";
 import { QuestHeader } from "@/components/quest/quest-header";
 import { QuestSkeleton } from "@/components/quest/quest-skeleton";
 import { getCurrentUser } from "@/lib/auth";
-import { getQuestItems, getQuestRecipes } from "@/lib/data/items";
+import { getQuestItemIdeas, getQuestItems, getQuestRecipes } from "@/lib/data/items";
 import { getQuest } from "@/lib/data/quests";
 
 export const metadata: Metadata = { title: "準備" };
@@ -29,7 +29,11 @@ async function GearContent({ params, searchParams }: Props) {
   const { joined, tab } = await searchParams;
   const quest = await getQuest(questId, user.id);
   if (!quest) notFound();
-  const [items, recipes] = await Promise.all([getQuestItems(quest.id), getQuestRecipes(quest.id)]);
+  const [items, recipes, ideas] = await Promise.all([
+    getQuestItems(quest.id),
+    getQuestRecipes(quest.id),
+    getQuestItemIdeas(quest.id),
+  ]);
   const canEdit = Boolean(quest.me) && quest.status !== "cleared";
 
   return (
@@ -50,6 +54,7 @@ async function GearContent({ params, searchParams }: Props) {
       <GearBoard
         questId={quest.id}
         items={items}
+        ideas={ideas}
         recipes={recipes}
         members={quest.members.map((m) => ({ userId: m.userId, displayName: m.displayName }))}
         userId={user.id}

@@ -121,6 +121,7 @@ export type Database = {
           start_date: string | null;
           end_date: string | null;
           campsite_candidate_id: string | null;
+          is_day_trip: boolean;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -139,6 +140,7 @@ export type Database = {
           start_date?: string | null;
           end_date?: string | null;
           campsite_candidate_id?: string | null;
+          is_day_trip?: boolean;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -157,6 +159,7 @@ export type Database = {
           start_date?: string | null;
           end_date?: string | null;
           campsite_candidate_id?: string | null;
+          is_day_trip?: boolean;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -538,6 +541,41 @@ export type Database = {
           },
         ];
       };
+      quest_item_ideas: {
+        Row: {
+          id: string;
+          quest_id: string;
+          kind: Database["public"]["Enums"]["item_kind"];
+          category: string;
+          name: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          quest_id: string;
+          kind: Database["public"]["Enums"]["item_kind"];
+          category: string;
+          name: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          quest_id?: string;
+          kind?: Database["public"]["Enums"]["item_kind"];
+          category?: string;
+          name?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quest_item_ideas_quest_id_fkey";
+            columns: ["quest_id"];
+            isOneToOne: false;
+            referencedRelation: "quests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       quest_item_assignees: {
         Row: {
           item_id: string;
@@ -832,6 +870,7 @@ export type Database = {
           p_end_date?: string | null;
           p_periods?: Json;
           p_campsites?: Json;
+          p_day_trip?: boolean;
         };
         Returns: string;
       };

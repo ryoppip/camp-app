@@ -15,6 +15,16 @@ export const SCHEDULE_MODE_LABEL: Record<ScheduleMode, string> = {
   poll: "参加者で日程調整",
 };
 
+/** 泊まりか日帰りか（依頼書を作るときに選ぶ） */
+export type StayType = "overnight" | "day";
+
+export const STAY_LABEL: Record<StayType, string> = {
+  overnight: "キャンプ（泊まり）",
+  day: "デイキャンプ（日帰り）",
+};
+
+export const stayOf = (q: { isDayTrip: boolean }): StayType => (q.isDayTrip ? "day" : "overnight");
+
 /** クエストの進み具合（概要のステップ表示） */
 export const QUEST_STAGES = [
   { status: "planning", label: "日程調整" },
