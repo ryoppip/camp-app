@@ -859,6 +859,7 @@ export type Database = {
       is_guest: { Args: never; Returns: boolean };
       join_guild_by_code: { Args: { p_code: string }; Returns: string };
       join_quest_by_invite: { Args: { p_quest_id: string; p_code: string }; Returns: string };
+      leave_guild: { Args: { p_guild_id: string; p_user_id?: string }; Returns: undefined };
       leave_quest: { Args: { p_quest_id: string }; Returns: undefined };
       normalize_invite_code: { Args: { p_code: string }; Returns: string };
       preview_quest_invite: {

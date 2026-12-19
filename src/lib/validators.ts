@@ -178,19 +178,26 @@ export const dateAnswerItemSchema = z.object({
   ng_dates: z.array(ymd).max(62),
 });
 
+const questTextFields = {
+  title: z
+    .string()
+    .trim()
+    .min(1, "クエスト名を入力してください")
+    .max(40, "クエスト名は40文字以内で入力してください"),
+  description: z
+    .string()
+    .trim()
+    .max(500, "依頼内容は500文字以内で入力してください")
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+};
+
+/** クエスト名と依頼内容（貼り出した後に直すとき） */
+export const questTextSchema = z.object(questTextFields);
+
 export const questSchema = z
   .object({
-    title: z
-      .string()
-      .trim()
-      .min(1, "クエスト名を入力してください")
-      .max(40, "クエスト名は40文字以内で入力してください"),
-    description: z
-      .string()
-      .trim()
-      .max(500, "依頼内容は500文字以内で入力してください")
-      .optional()
-      .transform((v) => (v ? v : undefined)),
+    ...questTextFields,
     scheduleMode: z.enum(["fixed", "poll"], "日程の決め方を選んでください"),
     /** 定員（空なら制限なし） */
     capacity: z

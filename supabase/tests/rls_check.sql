@@ -7,7 +7,7 @@
 -- 登場人物
 --   A：ギルド1のオーナー、クエスト1の依頼主
 --   B：ギルド1のメンバー、クエスト1を受注
---   D：ギルド1のメンバー、クエスト1は受注していない
+--   D：ギルド1のメンバー、クエスト1は受注していない（後半で B のクエスト2を受注）
 --   C：別のギルド（ギルド2）の人。ギルド1とは関係ない
 --   E：ゲスト（匿名ログイン）
 --   anon：ログインしていない人
@@ -34,6 +34,7 @@ declare
   v_g2 uuid;
   v_code text;
   v_q1 uuid;
+  v_q2 uuid;
   v_cand uuid;
   v_item_a uuid;
   v_item_b uuid;
@@ -352,6 +353,74 @@ begin
     i := i + 1; r := r || jsonb_build_object('no', i, 't', '削除後・他のギルドの人：アルバムが見えない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
     select count(*) into n from public.memory_notes where quest_id = v_q1;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', '削除後・他のギルドの人：ひとことが見えない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    perform public._rls_logout(v_admin);
+
+    -- -----------------------------------------------------------------
+    -- ギルドを抜ける・外す、ギルドの設定
+    -- B がクエスト2を貼り出し、D が受注した状態で確かめる
+    -- -----------------------------------------------------------------
+    perform public._rls_login(v_b);
+    v_q2 := public.create_quest(
+      v_g1, 'RLSテスト クエスト2', null, 'poll', null, null, null,
+      '[{"label":"3月前半","start_date":"2027-03-01","end_date":"2027-03-15"}]'::jsonb,
+      '[]'::jsonb
+    );
+    perform public._rls_logout(v_admin);
+    perform public._rls_login(v_d);
+    perform public.accept_quest(v_q2);
+
+    delete from public.guild_members where guild_id = v_g1 and user_id = v_d;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'メンバー：直接の削除では抜けられない（関数を使う）', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    v_err := null;
+    begin
+      perform public.leave_guild(v_g1, v_b);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'メンバー：他の人をギルドから外せない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '外せてしまった'), 'ok', v_err is not null);
+    update public.guilds set name = '乗っ取り' where id = v_g1;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'メンバー：ギルド名を変えられない（オーナーだけ）', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    perform public._rls_logout(v_admin);
+
+    perform public._rls_login(v_a);
+    v_err := null;
+    begin
+      perform public.leave_guild(v_g1);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'オーナー：自分はギルドを抜けられない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '抜けられてしまった'), 'ok', v_err is not null);
+    update public.guilds set name = 'RLSテスト ギルド1（改）', description = '説明' where id = v_g1;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'オーナー：ギルド名と説明を変えられる', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+    v_err := null;
+    begin
+      update public.guilds set invite_code = 'AAAAAAAA' where id = v_g1;
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'オーナー：招待キーを直接は書き換えられない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '書き換えられてしまった'), 'ok', v_err is not null);
+    v_err := null;
+    begin
+      perform public.leave_guild(v_g1, v_b);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'オーナー：B をギルドから外せる', 'e', '外せる', 'a', coalesce('拒否：' || v_err, '外せた'), 'ok', v_err is null);
+    perform public._rls_logout(v_admin);
+
+    select count(*) into n from public.guild_members where guild_id = v_g1 and user_id = v_b;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '外した後：B はギルドのメンバーではない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    select count(*) into n from public.quest_members where quest_id = v_q2 and user_id = v_b;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '外した後：B の受注も外れている', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    select count(*) into n from public.quest_members where quest_id = v_q2 and user_id = v_d and role = 'leader';
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '外した後：クエスト2の依頼主は D に引き継がれる', 'e', '1件', 'a', n || '件', 'ok', n = 1);
+
+    perform public._rls_login(v_d);
+    v_err := null;
+    begin
+      perform public.leave_guild(v_g1);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '引き継げる人がいない依頼主：抜けられない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '抜けられてしまった'), 'ok', v_err is not null);
     perform public._rls_logout(v_admin);
 
     -- -----------------------------------------------------------------

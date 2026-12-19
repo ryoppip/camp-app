@@ -6,6 +6,7 @@ import { ChevronRight, Crown, Plus, ScrollText } from "lucide-react";
 import { PageHeading } from "@/components/app/page-heading";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { FormAlert } from "@/components/form/form-parts";
+import { EditTextsPanel } from "@/components/form/edit-texts-panel";
 import { AlbumCard } from "@/components/memories/album-card";
 import { QuestCard } from "@/components/quest/quest-card";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,8 @@ import { listGuildQuests } from "@/lib/data/quests";
 import { DeleteGuildPanel } from "./delete-guild-panel";
 import { GuestNotice } from "@/components/quest/guest-notice";
 import { InvitePanel } from "./invite-panel";
+import { LeaveGuildButton, RemoveMemberButton } from "./member-actions";
+import { updateGuild } from "../actions";
 
 export const metadata: Metadata = { title: "ギルド" };
 
@@ -179,6 +182,13 @@ async function GuildContent({ params, searchParams }: Props) {
                       オーナー
                     </span>
                   )}
+                  {isOwner && member.role !== "owner" && member.userId !== user.id && (
+                    <RemoveMemberButton
+                      guildId={guild.id}
+                      userId={member.userId}
+                      displayName={member.displayName}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -197,6 +207,39 @@ async function GuildContent({ params, searchParams }: Props) {
                   initialCode={guild.inviteCode}
                   canRegenerate={isOwner}
                 />
+              </div>
+            </section>
+          )}
+
+          {isOwner && (
+            <section aria-labelledby="edit-heading" className="mt-10">
+              <SectionTitle id="edit-heading">ギルドの設定</SectionTitle>
+              <div className="mt-3">
+                <EditTextsPanel
+                  action={updateGuild.bind(null, guild.id)}
+                  openLabel="ギルド名と説明を変える"
+                  nameField={{
+                    name: "name",
+                    label: "ギルド名",
+                    defaultValue: guild.name,
+                    maxLength: 40,
+                  }}
+                  textField={{
+                    name: "description",
+                    label: "説明",
+                    defaultValue: guild.description ?? "",
+                    maxLength: 300,
+                  }}
+                />
+              </div>
+            </section>
+          )}
+
+          {!isOwner && (
+            <section aria-labelledby="leave-heading" className="mt-10">
+              <SectionTitle id="leave-heading">ギルドを抜ける</SectionTitle>
+              <div className="mt-3">
+                <LeaveGuildButton guildId={guild.id} guildName={guild.name} />
               </div>
             </section>
           )}

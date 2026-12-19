@@ -117,6 +117,67 @@ export async function deleteGuild(guildId: string): Promise<DeleteGuildResult> {
   return { ok: true };
 }
 
+/** ギルド名と説明を変える（オーナーのみ。RLS でも確認している） */
+export async function updateGuild(
+  guildId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await getCurrentUser();
+  const values = formValues(formData, ["name", "description"]);
+  if (!uuidSchema.safeParse(guildId).success) return { error: "ギルドが見つかりません", values };
+  const parsed = guildSchema.safeParse(values);
+  if (!parsed.success) {
+    return { fieldErrors: fieldErrorsOf(parsed.error), values };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("guilds")
+    .update({ name: parsed.data.name, description: parsed.data.description ?? null })
+    .eq("id", guildId)
+    .select("id");
+  if (error) return { error: "保存できませんでした。もう一度お試しください。", values };
+  if (!data || data.length === 0) {
+    return { error: "ギルド名と説明を変えられるのはオーナーだけです", values };
+  }
+
+  revalidatePath("/home");
+  revalidatePath(`/guilds/${guildId}`, "layout");
+  return { message: "ギルドの名前と説明を保存しました" };
+}
+
+/**
+ * ギルドを抜ける（userId を渡すと、オーナーがそのメンバーを外す）
+ * そのギルドのクエストの受注も外れ、依頼主のクエストは一番早く受注した人に引き継ぐ（DB の関数）
+ */
+export async function leaveGuild(guildId: string, userId?: string): Promise<DeleteGuildResult> {
+  const user = await getCurrentUser();
+  if (!uuidSchema.safeParse(guildId).success || (userId && !uuidSchema.safeParse(userId).success)) {
+    return { ok: false, error: "ギルドが見つかりません" };
+  }
+  const removing = Boolean(userId && userId !== user.id);
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("leave_guild", {
+    p_guild_id: guildId,
+    ...(removing && userId ? { p_user_id: userId } : {}),
+  });
+  if (error) {
+    // DB の関数が返す説明（P0001: 抜けられない理由）はそのまま出す
+    if (error.code === "P0001") return { ok: false, error: error.message };
+    if (error.code === "42501") return { ok: false, error: "メンバーを外せるのはオーナーだけです" };
+    return {
+      ok: false,
+      error: removing ? "メンバーを外せませんでした" : "ギルドを抜けられませんでした",
+    };
+  }
+
+  revalidatePath("/home");
+  revalidatePath(`/guilds/${guildId}`, "layout");
+  return { ok: true };
+}
+
 export type RegenerateResult = { code?: string; error?: string };
 
 /** 招待キーを作り直す（オーナーのみ。DB 側でも確認している） */

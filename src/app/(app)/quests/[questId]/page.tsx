@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { CalendarDays, ChevronRight, Crown, Flag, Swords, Trash2 } from "lucide-react";
 import { UserAvatar } from "@/components/app/user-avatar";
+import { EditTextsPanel } from "@/components/form/edit-texts-panel";
 import { FormAlert } from "@/components/form/form-parts";
 import { ActionButton } from "@/components/quest/action-button";
 import { QuestHeader, RecruitStamp } from "@/components/quest/quest-header";
@@ -31,7 +32,7 @@ import { getMemoryNotes, getQuestPhotos } from "@/lib/data/memories";
 import type { QuestPhoto } from "@/lib/memories";
 import { BOOKING_LABEL, type BookingStatus } from "@/lib/site";
 import { isPersonal, type QuestItem } from "@/lib/gear";
-import { acceptQuest, clearQuest, deleteQuest, leaveQuest } from "../actions";
+import { acceptQuest, clearQuest, deleteQuest, leaveQuest, updateQuestText } from "../actions";
 
 export const metadata: Metadata = { title: "クエスト" };
 
@@ -162,6 +163,26 @@ async function QuestContent({ params, searchParams }: Props) {
             )}
 
           {quest.isLeader && <LeaderMenu quest={quest} />}
+          {quest.isLeader && (
+            <Section title="依頼書を直す">
+              <EditTextsPanel
+                action={updateQuestText.bind(null, quest.id)}
+                openLabel="クエスト名と依頼内容を直す"
+                nameField={{
+                  name: "title",
+                  label: "クエスト名",
+                  defaultValue: quest.title,
+                  maxLength: 40,
+                }}
+                textField={{
+                  name: "description",
+                  label: "依頼内容",
+                  defaultValue: quest.description ?? "",
+                  maxLength: 500,
+                }}
+              />
+            </Section>
+          )}
           {(quest.isLeader || quest.isGuildOwner) && <DeleteQuestMenu quest={quest} />}
         </aside>
       </div>

@@ -14,6 +14,7 @@ import {
   fieldErrorsOf,
   formValues,
   questSchema,
+  questTextSchema,
   uuidSchema,
   type FormState,
 } from "@/lib/validators";
@@ -29,6 +30,40 @@ function refreshQuest(questId: string) {
 
 function isUuid(...values: string[]) {
   return values.every((v) => uuidSchema.safeParse(v).success);
+}
+
+// ---------------------------------------------------------------------
+// クエスト名と依頼内容を直す（依頼主のみ。RLS でも確認している）
+// ---------------------------------------------------------------------
+
+export async function updateQuestText(
+  questId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await getCurrentUser();
+  const values = formValues(formData, ["title", "description"]);
+  if (!isUuid(questId)) return { error: "クエストが見つかりません", values };
+  const parsed = questTextSchema.safeParse(values);
+  if (!parsed.success) {
+    return { fieldErrors: fieldErrorsOf(parsed.error), values };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("quests")
+    .update({ title: parsed.data.title, description: parsed.data.description ?? null })
+    .eq("id", questId)
+    .select("guild_id");
+  if (error) return { error: "保存できませんでした。もう一度お試しください。", values };
+  if (!data || data.length === 0) {
+    return { error: "クエスト名と依頼内容を直せるのは依頼主だけです", values };
+  }
+
+  refreshQuest(questId);
+  revalidatePath("/home");
+  revalidatePath(`/guilds/${data[0].guild_id}`, "layout");
+  return { message: "クエスト名と依頼内容を保存しました" };
 }
 
 // ---------------------------------------------------------------------
