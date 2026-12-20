@@ -29,6 +29,8 @@ import { buildScheduleView, type ScheduleView } from "@/lib/schedule-view";
 import { getQuestItems } from "@/lib/data/items";
 import { getQuestSite } from "@/lib/data/sites";
 import { getMemoryNotes, getQuestPhotos } from "@/lib/data/memories";
+import { getQuestExpenses, type ExpenseData } from "@/lib/data/expenses";
+import { balancesOf, settle, settleShareLines, yen } from "@/lib/expenses";
 import type { QuestPhoto } from "@/lib/memories";
 import { BOOKING_LABEL, type BookingStatus } from "@/lib/site";
 import { isPersonal, type QuestItem } from "@/lib/gear";
@@ -54,13 +56,16 @@ async function QuestContent({ params, searchParams }: Props) {
   if (!quest) notFound();
 
   const poll = quest.scheduleMode === "poll";
-  const [schedule, campsites, items, site, photos, notes] = await Promise.all([
+  const cleared = quest.status === "cleared";
+  const [schedule, campsites, items, site, photos, notes, money] = await Promise.all([
     poll ? getSchedule(quest.id) : null,
     getCampsitePoll(quest.id),
     getQuestItems(quest.id),
     getQuestSite(quest.id),
     getQuestPhotos(quest.id),
     getMemoryNotes(quest.id),
+    // クリアした後は、割り勘のまとめを出す
+    cleared ? getQuestExpenses(quest.id) : null,
   ]);
   const showMemories = photos.length > 0 || notes.length > 0 || quest.status === "cleared";
   const view = schedule ? buildScheduleView(quest, schedule) : null;
@@ -131,6 +136,15 @@ async function QuestContent({ params, searchParams }: Props) {
                 noteCount={notes.length}
                 canWrite={Boolean(quest.me)}
               />
+            </Section>
+          )}
+
+          {money && (
+            <Section
+              title="割り勘"
+              action={<SectionLink href={`/quests/${quest.id}/money`}>くわしく見る</SectionLink>}
+            >
+              <MoneySummary quest={quest} money={money} userId={user.id} />
             </Section>
           )}
 
@@ -259,6 +273,113 @@ function MemoriesPreview({
         写真 {photos.length}枚・ひとこと {noteCount}件
       </p>
     </Link>
+  );
+}
+
+/** 割り勘のまとめ（クリアした後）：合計・自分の精算・誰が誰にいくら渡すか */
+function MoneySummary({
+  quest,
+  money,
+  userId,
+}: {
+  quest: QuestDetail;
+  money: ExpenseData;
+  userId: string;
+}) {
+  const { expenses, names } = money;
+  const sharePath = `${quest.invitePath}?to=money`;
+  const nameOf = (id: string) =>
+    quest.members.find((m) => m.userId === id)?.displayName ?? names[id] ?? "（やめた人）";
+  const label = (id: string) => (id === userId ? "あなた" : nameOf(id));
+
+  if (expenses.length === 0) {
+    return (
+      <div className="rounded-xl border border-border bg-card p-4">
+        <p className="text-sm text-ink">まだ割り勘の記録がありません。</p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          キャンプ場代や買い出しなど、立て替えたお金を記録すると、誰が誰にいくら渡せばいいかを計算します。
+        </p>
+        {quest.me && (
+          <div className="mt-3 flex flex-col gap-2">
+            <Link
+              href={`/quests/${quest.id}/money`}
+              className="flex h-11 items-center justify-center rounded-lg bg-forest text-sm font-medium text-paper hover:bg-forest/90"
+            >
+              立て替えた費用を記録する
+            </Link>
+            <ShareNudge kind="money" questTitle={quest.title} path={sharePath} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const total = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const balances = balancesOf(expenses);
+  const transfers = settle(balances);
+  const mine = balances.get(userId) ?? 0;
+  const shareLines = settleShareLines(
+    expenses,
+    quest.members.map((m) => m.userId),
+    nameOf,
+  );
+
+  return (
+    <div className="rounded-xl border border-forest/30 bg-forest-soft/50 p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-xs text-muted-foreground">合計（{expenses.length}件）</p>
+        <p className="font-heading text-xl font-bold text-ink">{yen(total)}</p>
+      </div>
+      {quest.me && (
+        <p
+          className={cn(
+            "mt-3 rounded-lg bg-card px-3 py-2 text-sm font-medium",
+            mine > 0 ? "text-forest" : mine < 0 ? "text-ember" : "text-ink",
+          )}
+        >
+          {mine > 0
+            ? `あなたは ${yen(mine)} 受け取ります`
+            : mine < 0
+              ? `あなたは ${yen(-mine)} 払います`
+              : "あなたの精算はありません"}
+        </p>
+      )}
+      <p className="mt-3 mb-1.5 text-xs text-muted-foreground">精算のしかた</p>
+      {transfers.length > 0 ? (
+        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
+          {transfers.map((t) => (
+            <li
+              key={`${t.from}-${t.to}`}
+              className={cn(
+                "flex items-center gap-2 px-3 py-2.5 text-sm",
+                (t.from === userId || t.to === userId) && "bg-sand/40",
+              )}
+            >
+              <span className="min-w-0 truncate font-medium text-ink">{label(t.from)}</span>
+              <span className="text-muted-foreground" aria-label="から">
+                →
+              </span>
+              <span className="min-w-0 truncate font-medium text-ink">{label(t.to)}</span>
+              <span className="ml-auto shrink-0 font-medium text-ink">{yen(t.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="rounded-lg bg-card px-3 py-2.5 text-sm text-ink">
+          精算はありません。ぴったりです
+        </p>
+      )}
+      {quest.me && (
+        <div className="mt-3">
+          <ShareNudge
+            kind="settle"
+            questTitle={quest.title}
+            path={sharePath}
+            details={shareLines}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 
