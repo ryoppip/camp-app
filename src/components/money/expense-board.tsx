@@ -63,8 +63,32 @@ export function ExpenseBoard({
     nameOf,
   );
 
+  // 割り勘のことを知らせる（記録をお願いする）
+  const invite = (
+    <ShareNudge
+      kind="money"
+      questTitle={questTitle}
+      path={sharePath}
+      details={
+        expenses.length > 0 ? [`いま ${expenses.length}件・合計 ${yen(total)} 記録されてるよ`] : []
+      }
+    />
+  );
+
   return (
     <div className="flex flex-col gap-5">
+      {/* まだ記録がないとき：割り勘のことを知らせる */}
+      {expenses.length === 0 && canEdit && (
+        <section className="rounded-2xl border border-border bg-sand/40 p-4">
+          <p className="text-sm font-medium text-ink">割り勘のことを、みんなに知らせよう</p>
+          <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
+            立て替えた人が、それぞれここに記録できます。LINE
+            で「割り勘はアプリでできるよ」と送っておくと、記録が集まりやすくなります。
+          </p>
+          {invite}
+        </section>
+      )}
+
       {/* まとめ */}
       {expenses.length > 0 && (
         <section className="qg-rise rounded-2xl border border-forest/30 bg-forest-soft/60 p-4">
@@ -231,6 +255,16 @@ export function ExpenseBoard({
               立て替えた費用を記録する
             </Button>
           ))}
+
+        {/* 記録があるとき：まだ記録していない人に知らせる */}
+        {canEdit && expenses.length > 0 && (
+          <div className="mt-5 rounded-xl border border-dashed border-border p-3">
+            <p className="mb-2 text-xs leading-relaxed text-muted-foreground">
+              まだ記録していない人に、割り勘のことを LINE で知らせられます。
+            </p>
+            {invite}
+          </div>
+        )}
       </section>
     </div>
   );

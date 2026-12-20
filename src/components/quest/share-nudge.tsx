@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
  * - answer : 日程調整の回答をお願いする
  * - decided: 決まった日程・場所・参加者を知らせる
  * - prepared: 準備の担当がそろったことと、誰が何を持っていくかを知らせる
+ * - money  : 割り勘をアプリでできることを知らせ、立て替えたお金の記録をお願いする
  * - settle : 割り勘の精算（誰が誰にいくら渡すか）を知らせる
  */
 export function ShareNudge({
@@ -19,7 +20,7 @@ export function ShareNudge({
   names = [],
   details = [],
 }: {
-  kind: "recruit" | "answer" | "decided" | "prepared" | "settle";
+  kind: "recruit" | "answer" | "decided" | "prepared" | "money" | "settle";
   questTitle: string;
   /** 開いてほしいページのパス（クエストの招待リンク: /q/<クエストID>/<招待キー>） */
   path: string;
@@ -43,6 +44,17 @@ export function ShareNudge({
         ...details,
         "",
         "下のリンクから準備を進めよう🎒",
+        url,
+      ].join("\n");
+    }
+    if (kind === "money") {
+      return [
+        `「${questTitle}」の割り勘、アプリでできるよ💰`,
+        "",
+        "キャンプ場代や買い出しなど、立て替えたお金があったら下のリンクから記録してね🧾",
+        "誰が誰にいくら渡せばいいか、自動で計算するよ",
+        ...(details.length > 0 ? ["", ...details] : []),
+        "",
         url,
       ].join("\n");
     }
