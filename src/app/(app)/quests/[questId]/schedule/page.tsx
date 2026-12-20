@@ -145,6 +145,34 @@ async function ScheduleContent({ params, searchParams }: Props) {
         </Section>
       )}
 
+      {/* キャンプ場の提案（受注した人・依頼主）。出した候補はキャンプ場アンケートに入る */}
+      {quest.me &&
+        !cleared &&
+        !quest.campsiteCandidateId &&
+        campsites.candidates.length < MAX_CAMPSITES && (
+          <details className="group mt-6 rounded-xl border border-border bg-card">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-forest-soft text-forest">
+                <MapPin className="size-4" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-ink">キャンプ場を提案する</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                  行ってみたいところを、キャンプ場アンケートの候補に出せます（{MAX_CAMPSITES}
+                  個まで）
+                </span>
+              </span>
+              <ChevronDown
+                className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                aria-hidden
+              />
+            </summary>
+            <div className="border-t border-border px-4 pt-4 pb-4">
+              <AddCampsiteForm questId={quest.id} />
+            </div>
+          </details>
+        )}
+
       {polling && (
         <>
           <Section title="みんなの回答（日程）">
@@ -180,22 +208,7 @@ async function ScheduleContent({ params, searchParams }: Props) {
         </Section>
       )}
 
-      {quest.me &&
-        !quest.isLeader &&
-        !cleared &&
-        !quest.campsiteCandidateId &&
-        campsites.candidates.length < MAX_CAMPSITES && (
-          <Section
-            title="キャンプ場を提案する"
-            description={`行ってみたいキャンプ場があれば、候補に出せます。キャンプ場アンケートに入り、みんなで投票できます（${MAX_CAMPSITES}個まで）。`}
-          >
-            <AddCampsiteForm questId={quest.id} />
-          </Section>
-        )}
-
-      {quest.isLeader && !cleared && (
-        <LeaderTools quest={quest} view={view} polling={polling} campsites={campsites} />
-      )}
+      {quest.isLeader && !cleared && <LeaderTools quest={quest} view={view} polling={polling} />}
     </>
   );
 }
@@ -560,17 +573,13 @@ async function LeaderTools({
   quest,
   view,
   polling,
-  campsites,
 }: {
   quest: QuestDetail;
   view: ScheduleView;
   polling: boolean;
-  campsites: CampsitePoll;
 }) {
+  if (!polling) return null;
   const today = await todayInJapan();
-  const canAddCampsite = !quest.campsiteCandidateId && campsites.candidates.length < MAX_CAMPSITES;
-
-  if (!polling && !canAddCampsite) return null;
 
   return (
     <section className="mt-10 flex flex-col gap-6 rounded-xl border border-border bg-sand/40 p-4">
@@ -600,17 +609,6 @@ async function LeaderTools({
             候補は5つまで。「2月後半」のように書くと日付が自動で付きます。
           </p>
           <AddPeriodForm questId={quest.id} today={today} count={view.candidates.length} />
-        </div>
-      )}
-
-      {canAddCampsite && (
-        <div>
-          <h3 className="text-sm font-medium text-ink">キャンプ場の候補を追加する</h3>
-          <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
-            候補を出すと、参加者が行きたいところに 1 人 1 票で投票できます（{MAX_CAMPSITES}
-            個まで。参加者も提案できます）。
-          </p>
-          <AddCampsiteForm questId={quest.id} />
         </div>
       )}
     </section>

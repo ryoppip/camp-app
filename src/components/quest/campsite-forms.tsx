@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { ClipboardPaste, Camera, ExternalLink, Plus } from "lucide-react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { ClipboardPaste, Camera, ExternalLink, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { instagramTagUrl, isNapCampUrl, napSearchUrl } from "@/lib/campsite-link";
 import { addCampsiteCandidate } from "@/app/(app)/quests/actions";
 
@@ -72,57 +73,27 @@ export function CampsiteInputs({
     }
   };
 
+  const trimmed = name.trim();
   const showBackHint = returned && !url.trim();
+  const napUrl = isNapCampUrl(url);
 
   return (
-    <div className="flex flex-col gap-2">
-      <Input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="キャンプ場の名前（例：ふもとっぱら）"
-        maxLength={60}
-        aria-label="キャンプ場の名前"
-        className={inputClass}
-      />
-      <Input
-        ref={urlRef}
-        value={url}
-        onChange={(e) => setUrl(e.target.value)}
-        placeholder="URL（任意）https://..."
-        type="url"
-        inputMode="url"
-        maxLength={500}
-        aria-label="キャンプ場の URL（任意）"
-        className={inputClass}
-      />
+    <div className="flex flex-col gap-4">
+      {/* ① 名前 */}
+      <Step no={1} title="キャンプ場の名前">
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="例：ふもとっぱら"
+          maxLength={60}
+          aria-label="キャンプ場の名前"
+          className={inputClass}
+        />
+      </Step>
 
-      {showBackHint ? (
-        // なっぷから戻ってきたとき
-        <div className="qg-rise flex flex-col gap-2 rounded-xl border border-forest/30 bg-forest-soft/60 p-3">
-          <p className="text-sm font-medium text-ink">おかえりなさい！</p>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            なっぷでキャンプ場のページの URL をコピーしてきたら、ここに貼り付けてください。
-          </p>
-          <Button type="button" className="h-10" onClick={paste}>
-            <ClipboardPaste aria-hidden />
-            コピーした URL を貼り付ける
-          </Button>
-          <a
-            href={napSearchUrl(name)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setReturned(false)}
-            className="self-center text-xs text-forest underline underline-offset-4"
-          >
-            もう一度なっぷを開く
-          </a>
-        </div>
-      ) : isNapCampUrl(url) ? (
-        <p className="text-xs leading-relaxed text-forest">
-          なっぷのページです。予約もそこからできます。
-        </p>
-      ) : (
-        <div className="text-xs leading-relaxed text-muted-foreground">
+      {/* ② なっぷで探す */}
+      <Step no={2} title="なっぷで調べる" optional>
+        {trimmed ? (
           <a
             href={napSearchUrl(name)}
             target="_blank"
@@ -131,37 +102,75 @@ export function CampsiteInputs({
               setAway(true);
               setReturned(false);
             }}
-            className="font-medium break-all text-forest underline underline-offset-4"
+            className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-forest/40 bg-forest-soft/50 px-3 text-sm font-medium text-forest hover:bg-forest-soft"
           >
-            {name.trim() ? `「${name.trim()}」をなっぷで探す` : "なっぷで探す"}
-            <ExternalLink className="ml-0.5 inline size-3 align-[-1px]" aria-hidden />
+            <Search className="size-4 shrink-0" aria-hidden />
+            <span className="truncate">「{trimmed}」をなっぷで探す</span>
+            <ExternalLink className="size-3.5 shrink-0" aria-hidden />
           </a>
-          {name.trim() && (
+        ) : (
+          <p className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-dashed border-border px-3 text-sm text-muted-foreground">
+            <Search className="size-4" aria-hidden />
+            名前を入れると、なっぷで探せます
+          </p>
+        )}
+        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+          なっぷが別のタブで開きます。キャンプ場のページの URL
+          をコピーして、このタブに戻ってください。
+          {trimmed && (
             <a
               href={instagramTagUrl(name)}
               target="_blank"
               rel="noopener noreferrer"
-              className="ml-3 inline-flex items-center gap-0.5 font-medium text-forest underline underline-offset-4"
+              className="ml-1 inline-flex items-center gap-0.5 font-medium text-forest underline underline-offset-4"
             >
               <Camera className="size-3" aria-hidden />
-              インスタで見る
+              インスタで写真を見る
             </a>
           )}
-          <ol className="mt-1 list-inside list-decimal">
-            <li>なっぷが別のタブで開きます</li>
-            <li>キャンプ場のページで URL をコピー</li>
-            <li>このタブに戻ると、貼り付けボタンが出ます</li>
-          </ol>
-        </div>
-      )}
+        </p>
+      </Step>
 
-      <Button
-        type="button"
-        variant="outline"
-        className="h-11 bg-card"
-        disabled={disabled || !name.trim()}
-        onClick={add}
-      >
+      {/* ③ URL を貼り付ける */}
+      <Step no={3} title="ページの URL を貼り付ける" optional>
+        {showBackHint && (
+          <div className="qg-rise mb-2 rounded-lg border border-forest/30 bg-forest-soft/60 px-3 py-2.5">
+            <p className="text-sm font-medium text-ink">おかえりなさい！</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              コピーした URL を「貼り付け」で入れてください。
+            </p>
+          </div>
+        )}
+        <div className="flex gap-2">
+          <Input
+            ref={urlRef}
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://..."
+            type="url"
+            inputMode="url"
+            maxLength={500}
+            aria-label="キャンプ場のページの URL（任意）"
+            className={inputClass}
+          />
+          <Button
+            type="button"
+            variant={showBackHint ? "default" : "outline"}
+            className={cn("h-11 shrink-0", !showBackHint && "bg-card")}
+            onClick={paste}
+          >
+            <ClipboardPaste aria-hidden />
+            貼り付け
+          </Button>
+        </div>
+        {napUrl && (
+          <p className="mt-1.5 text-xs leading-relaxed text-forest">
+            なっぷのページです。予約もそこからできます。
+          </p>
+        )}
+      </Step>
+
+      <Button type="button" className="h-11" disabled={disabled || !trimmed} onClick={add}>
         <Plus aria-hidden />
         {buttonLabel}
       </Button>
@@ -169,7 +178,35 @@ export function CampsiteInputs({
   );
 }
 
-/** 依頼主：貼り出した後にキャンプ場の候補を追加する */
+function Step({
+  no,
+  title,
+  optional = false,
+  children,
+}: {
+  no: number;
+  title: string;
+  optional?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <p className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink">
+        <span
+          className="flex size-5 items-center justify-center rounded-full bg-forest text-[11px] font-bold text-paper"
+          aria-hidden
+        >
+          {no}
+        </span>
+        {title}
+        {optional && <span className="text-xs font-normal text-muted-foreground">（任意）</span>}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+/** 貼り出した後にキャンプ場の候補を追加する（依頼主・受注した人の提案） */
 export function AddCampsiteForm({ questId }: { questId: string }) {
   const [pending, startTransition] = useTransition();
   return (
