@@ -6,7 +6,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ShareNudge } from "@/components/quest/share-nudge";
-import { balancesOf, costsOf, settle, splitExpense, yen, type Expense } from "@/lib/expenses";
+import {
+  balancesOf,
+  costsOf,
+  settle,
+  settleShareLines,
+  splitExpense,
+  yen,
+  type Expense,
+} from "@/lib/expenses";
 import { cn } from "@/lib/utils";
 import { expenseSchema } from "@/lib/validators";
 import { addExpense, deleteExpense, updateExpense } from "@/app/(app)/quests/expense-actions";
@@ -49,7 +57,11 @@ export function ExpenseBoard({
   const costs = costsOf(expenses);
   const mine = balances.get(userId) ?? 0;
   const myCost = costs.get(userId) ?? 0;
-  const shareLines = transfers.map((t) => `${nameOf(t.from)} → ${nameOf(t.to)}：${yen(t.amount)}`);
+  const shareLines = settleShareLines(
+    expenses,
+    members.map((m) => m.userId),
+    nameOf,
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -80,6 +92,17 @@ export function ExpenseBoard({
                 ? `あなたは ${yen(-mine)} 払います`
                 : "あなたの精算はありません"}
           </p>
+          <div className="mt-3">
+            <p className="mb-2 text-xs text-muted-foreground">
+              合計・ひとりの負担・精算・内訳を、LINE でみんなに送れます。
+            </p>
+            <ShareNudge
+              kind="settle"
+              questTitle={questTitle}
+              path={sharePath}
+              details={shareLines}
+            />
+          </div>
         </section>
       )}
 
@@ -109,14 +132,6 @@ export function ExpenseBoard({
           <p className="mt-1.5 text-xs text-muted-foreground">
             渡す回数が少なくなるように計算しています。
           </p>
-          <div className="mt-3">
-            <ShareNudge
-              kind="settle"
-              questTitle={questTitle}
-              path={sharePath}
-              details={shareLines}
-            />
-          </div>
         </section>
       )}
 

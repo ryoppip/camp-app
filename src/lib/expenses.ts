@@ -85,3 +85,37 @@ export function settle(balances: Map<string, number>): Transfer[] {
 }
 
 export const yen = (n: number) => `${n.toLocaleString("ja-JP")}円`;
+
+/**
+ * 割り勘を LINE で知らせる文面の行：合計、ひとりの負担、精算、内訳（10 件まで）
+ * order は人の並び順（参加者の順）。nameOf で名前にする
+ */
+export function settleShareLines(
+  expenses: Expense[],
+  order: string[],
+  nameOf: (id: string) => string,
+): string[] {
+  const total = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const costs = costsOf(expenses);
+  const transfers = settle(balancesOf(expenses));
+  const people = [
+    ...order.filter((id) => costs.has(id)),
+    ...[...costs.keys()].filter((id) => !order.includes(id)),
+  ];
+  const shown = expenses.slice(0, 10);
+  return [
+    `💴 合計 ${yen(total)}（${expenses.length}件）`,
+    "",
+    "🙋 ひとりの負担",
+    ...people.map((id) => `${nameOf(id)}：${yen(costs.get(id) ?? 0)}`),
+    "",
+    "🔁 精算",
+    ...(transfers.length > 0
+      ? transfers.map((t) => `${nameOf(t.from)} → ${nameOf(t.to)}：${yen(t.amount)}`)
+      : ["精算はなし！ぴったりだよ👌"]),
+    "",
+    "🧾 内訳",
+    ...shown.map((e) => `・${e.title} ${yen(e.amount)}（${nameOf(e.paidBy)}が立て替え）`),
+    ...(expenses.length > shown.length ? [`ほか${expenses.length - shown.length}件`] : []),
+  ];
+}

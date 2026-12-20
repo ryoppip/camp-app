@@ -52,7 +52,7 @@ export function ShareNudge({
         "",
         ...details,
         "",
-        "下のリンクから内訳を確認してね🧾",
+        "下のリンクからくわしく見られるよ🧾",
         url,
       ].join("\n");
     }
