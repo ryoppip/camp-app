@@ -10,7 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCampsitePoll, getQuest } from "@/lib/data/quests";
 import { getQuestSite } from "@/lib/data/sites";
 import { formatDecided, formatNights } from "@/lib/schedule";
-import { isNapCampUrl } from "@/lib/campsite-link";
+import { campsiteNamesLabel, isNapCampUrl } from "@/lib/campsite-link";
 import { mapUrl } from "@/lib/site";
 
 export const metadata: Metadata = { title: "キャンプ場" };
@@ -101,7 +101,8 @@ async function SiteContent({ params }: { params: Props["params"] }) {
             <p className="text-sm leading-relaxed text-ink">
               {polling ? (
                 <>
-                  アンケート中です（{campsites.candidates.map((c) => c.name).join("・")}）。
+                  アンケート中です（{campsiteNamesLabel(campsites.candidates.map((c) => c.name))}
+                  ）。
                   <Link
                     href={`/quests/${quest.id}/schedule`}
                     className="ml-1 text-forest underline underline-offset-4"

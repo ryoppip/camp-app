@@ -24,3 +24,9 @@ export function instagramTagUrl(name: string): string {
   const tag = name.normalize("NFKC").replace(/[^\p{L}\p{N}_]/gu, "");
   return `https://www.instagram.com/explore/tags/${encodeURIComponent(tag)}/`;
 }
+
+/** 候補の名前を短く並べる（3 つまで。残りは「ほか◯件」） */
+export function campsiteNamesLabel(names: string[], max = 3): string {
+  const head = names.slice(0, max).join("・");
+  return names.length > max ? `${head} ほか${names.length - max}件` : head;
+}

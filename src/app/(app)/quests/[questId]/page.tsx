@@ -30,6 +30,7 @@ import { getQuestItems } from "@/lib/data/items";
 import { getQuestSite } from "@/lib/data/sites";
 import { getMemoryNotes, getQuestPhotos } from "@/lib/data/memories";
 import { getQuestExpenses, type ExpenseData } from "@/lib/data/expenses";
+import { campsiteNamesLabel } from "@/lib/campsite-link";
 import { balancesOf, settle, settleShareLines, yen } from "@/lib/expenses";
 import type { QuestPhoto } from "@/lib/memories";
 import { BOOKING_LABEL, type BookingStatus } from "@/lib/site";
@@ -481,7 +482,7 @@ function CampsiteSummary({
         href={`/quests/${quest.id}/schedule`}
         className="text-forest underline underline-offset-4"
       >
-        アンケート中（{campsites.candidates.map((c) => c.name).join("・")}）
+        アンケート中（{campsiteNamesLabel(campsites.candidates.map((c) => c.name))}）
       </Link>
     );
   }
