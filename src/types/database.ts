@@ -335,6 +335,7 @@ export type Database = {
           url: string | null;
           sort_order: number;
           created_at: string;
+          created_by: string | null;
         };
         Insert: {
           id?: string;
@@ -343,6 +344,7 @@ export type Database = {
           url?: string | null;
           sort_order?: number;
           created_at?: string;
+          created_by?: string | null;
         };
         Update: {
           id?: string;
@@ -351,6 +353,7 @@ export type Database = {
           url?: string | null;
           sort_order?: number;
           created_at?: string;
+          created_by?: string | null;
         };
         Relationships: [
           {

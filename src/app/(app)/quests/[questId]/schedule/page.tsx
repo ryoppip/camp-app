@@ -51,6 +51,9 @@ import {
 
 export const metadata: Metadata = { title: "日程・キャンプ場" };
 
+/** キャンプ場アンケートの候補の上限（DB のトリガーと同じ） */
+const MAX_CAMPSITES = 10;
+
 type Props = PageProps<"/quests/[questId]/schedule">;
 
 export default function SchedulePage({ params, searchParams }: Props) {
@@ -176,6 +179,19 @@ async function ScheduleContent({ params, searchParams }: Props) {
           <CampsiteResults quest={quest} poll={campsites} />
         </Section>
       )}
+
+      {quest.me &&
+        !quest.isLeader &&
+        !cleared &&
+        !quest.campsiteCandidateId &&
+        campsites.candidates.length < MAX_CAMPSITES && (
+          <Section
+            title="キャンプ場を提案する"
+            description={`行ってみたいキャンプ場があれば、候補に出せます。キャンプ場アンケートに入り、みんなで投票できます（${MAX_CAMPSITES}個まで）。`}
+          >
+            <AddCampsiteForm questId={quest.id} />
+          </Section>
+        )}
 
       {quest.isLeader && !cleared && (
         <LeaderTools quest={quest} view={view} polling={polling} campsites={campsites} />
@@ -446,6 +462,11 @@ function CampsiteResults({ quest, poll }: { quest: QuestDetail; poll: CampsitePo
                       <ExternalLink className="size-3" aria-hidden />
                     </a>
                   )}
+                  {c.createdBy && nameOf.has(c.createdBy) && (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {nameOf.get(c.createdBy)}さんの提案
+                    </p>
+                  )}
                 </div>
                 <span className="shrink-0 text-sm font-medium text-ink">{voters.length}票</span>
               </div>
@@ -503,6 +524,25 @@ function CampsiteResults({ quest, poll }: { quest: QuestDetail; poll: CampsitePo
                   )}
                 </div>
               )}
+              {!quest.isLeader &&
+                quest.me &&
+                c.createdBy === quest.me.userId &&
+                !decided &&
+                quest.status !== "cleared" && (
+                  <div className="mt-3 flex justify-end border-t border-border pt-3">
+                    <ActionButton
+                      action={deleteCampsiteCandidate.bind(null, quest.id, c.id)}
+                      confirmMessage={`提案した「${c.name}」を候補から消します。この候補への投票も消えます。よろしいですか？`}
+                      successMessage="提案を取り消しました"
+                      variant="ghost"
+                      size="sm"
+                      className="h-9 text-muted-foreground"
+                    >
+                      <Trash2 aria-hidden />
+                      提案を取り消す
+                    </ActionButton>
+                  </div>
+                )}
             </li>
           );
         })}
@@ -528,7 +568,7 @@ async function LeaderTools({
   campsites: CampsitePoll;
 }) {
   const today = await todayInJapan();
-  const canAddCampsite = !quest.campsiteCandidateId && campsites.candidates.length < 5;
+  const canAddCampsite = !quest.campsiteCandidateId && campsites.candidates.length < MAX_CAMPSITES;
 
   if (!polling && !canAddCampsite) return null;
 
@@ -567,7 +607,8 @@ async function LeaderTools({
         <div>
           <h3 className="text-sm font-medium text-ink">キャンプ場の候補を追加する</h3>
           <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
-            候補を出すと、参加者が行きたいところに 1 人 1 票で投票できます（5つまで）。
+            候補を出すと、参加者が行きたいところに 1 人 1 票で投票できます（{MAX_CAMPSITES}
+            個まで。参加者も提案できます）。
           </p>
           <AddCampsiteForm questId={quest.id} />
         </div>

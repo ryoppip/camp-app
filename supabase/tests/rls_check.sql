@@ -36,6 +36,8 @@ declare
   v_q1 uuid;
   v_q2 uuid;
   v_q3 uuid;
+  v_site_a uuid;
+  v_site_b uuid;
   v_cand uuid;
   v_item_a uuid;
   v_item_b uuid;
@@ -114,6 +116,7 @@ begin
     );
     select id into v_ing from public.quest_recipe_ingredients where recipe_id = v_recipe;
     v_exp_a := public.add_quest_expense(v_q1, 'キャンプ場代', 4000, v_a, array[v_a, v_b]);
+    insert into public.campsite_candidates (quest_id, name) values (v_q1, 'Aの候補') returning id into v_site_a;
     perform public._rls_logout(v_admin);
 
     -- -----------------------------------------------------------------
@@ -229,6 +232,12 @@ begin
     delete from public.quest_item_ideas where quest_id = v_q1;
     get diagnostics n = row_count;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', 'ギルドの仲間（未受注）：あると便利なものを消せない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    v_err := null;
+    begin
+      insert into public.campsite_candidates (quest_id, name) values (v_q1, 'こっそり候補');
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', 'ギルドの仲間（未受注）：キャンプ場を提案できない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '提案できてしまった'), 'ok', v_err is not null);
 
     perform public._rls_logout(v_admin);
 
@@ -322,6 +331,24 @@ begin
     delete from public.quests where id = v_q1;
     get diagnostics n = row_count;
     i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：クエストを削除できない（依頼主とオーナーだけ）', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    v_err := null;
+    begin
+      insert into public.campsite_candidates (quest_id, name) values (v_q1, 'Bの提案') returning id into v_site_b;
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：キャンプ場を提案できる', 'e', 'できる', 'a', coalesce('拒否：' || v_err, 'できた'), 'ok', v_err is null);
+    v_err := null;
+    begin
+      insert into public.campsite_candidates (quest_id, name, created_by) values (v_q1, 'なりすまし', v_a);
+    exception when others then v_err := sqlerrm;
+    end;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：他人の名前で提案できない', 'e', '拒否', 'a', coalesce('拒否：' || v_err, '提案できてしまった'), 'ok', v_err is not null);
+    delete from public.campsite_candidates where id = v_site_a;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：依頼主が出した候補を消せない', 'e', '0件', 'a', n || '件', 'ok', n = 0);
+    delete from public.campsite_candidates where id = v_site_b;
+    get diagnostics n = row_count;
+    i := i + 1; r := r || jsonb_build_object('no', i, 't', '受注した人：自分の提案は消せる', 'e', '1件', 'a', n || '件', 'ok', n = 1);
 
     perform public._rls_logout(v_admin);
 

@@ -249,7 +249,13 @@ export const getSchedule = cache(
   },
 );
 
-export type CampsiteCandidate = { id: string; name: string; url: string | null };
+export type CampsiteCandidate = {
+  id: string;
+  name: string;
+  url: string | null;
+  /** 提案した人（依頼主か受注した人） */
+  createdBy: string | null;
+};
 export type CampsiteVote = { userId: string; candidateId: string };
 
 /** キャンプ場アンケートの候補と投票 */
@@ -259,7 +265,7 @@ export const getCampsitePoll = cache(
     const [candidatesResult, votesResult] = await Promise.all([
       supabase
         .from("campsite_candidates")
-        .select("id, name, url")
+        .select("id, name, url, created_by")
         .eq("quest_id", questId)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: true }),
@@ -268,7 +274,12 @@ export const getCampsitePoll = cache(
     if (candidatesResult.error) throw candidatesResult.error;
     if (votesResult.error) throw votesResult.error;
     return {
-      candidates: candidatesResult.data,
+      candidates: candidatesResult.data.map((c) => ({
+        id: c.id,
+        name: c.name,
+        url: c.url,
+        createdBy: c.created_by,
+      })),
       votes: votesResult.data.map((v) => ({ userId: v.user_id, candidateId: v.candidate_id })),
     };
   },

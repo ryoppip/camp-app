@@ -340,7 +340,14 @@ export async function addCampsiteCandidate(
     url: parsed.data.url,
     sort_order: 1000,
   });
-  if (error) return fail(rpcErrorMessage(error.message, "キャンプ場を追加できませんでした"));
+  if (error) {
+    if (error.code === "42501") {
+      return fail(
+        "キャンプ場を提案できるのは、このクエストに参加している人だけです（決まる前まで）",
+      );
+    }
+    return fail(rpcErrorMessage(error.message, "キャンプ場を追加できませんでした"));
+  }
   refreshQuest(questId);
   return { ok: true };
 }
@@ -358,7 +365,8 @@ export async function deleteCampsiteCandidate(
     .eq("id", candidateId)
     .eq("quest_id", questId)
     .select("id");
-  if (error || data.length === 0) return fail("キャンプ場を削除できませんでした");
+  if (error) return fail("キャンプ場を削除できませんでした");
+  if (data.length === 0) return fail("候補を削除できるのは、提案した人か依頼主だけです");
   refreshQuest(questId);
   return { ok: true };
 }
