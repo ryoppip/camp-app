@@ -324,32 +324,38 @@ export async function reopenSchedule(questId: string): Promise<ActionResult> {
 // キャンプ場アンケート（候補の編集と決定は依頼主のみ）
 // ---------------------------------------------------------------------
 
+const failAdd = (error: string) => ({ ok: false as const, error });
+
 export async function addCampsiteCandidate(
   questId: string,
   campsite: { name: string; url: string },
-): Promise<ActionResult> {
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   await getCurrentUser();
-  if (!isUuid(questId)) return fail("クエストが見つかりません");
+  if (!isUuid(questId)) return failAdd("クエストが見つかりません");
   const parsed = campsiteSchema.safeParse(campsite);
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "入力を確認してください");
+  if (!parsed.success) return failAdd(parsed.error.issues[0]?.message ?? "入力を確認してください");
 
   const supabase = await createClient();
-  const { error } = await supabase.from("campsite_candidates").insert({
-    quest_id: questId,
-    name: parsed.data.name,
-    url: parsed.data.url,
-    sort_order: 1000,
-  });
-  if (error) {
-    if (error.code === "42501") {
-      return fail(
+  const { data, error } = await supabase
+    .from("campsite_candidates")
+    .insert({
+      quest_id: questId,
+      name: parsed.data.name,
+      url: parsed.data.url,
+      sort_order: 1000,
+    })
+    .select("id")
+    .single();
+  if (error || !data) {
+    if (error?.code === "42501") {
+      return failAdd(
         "キャンプ場を提案できるのは、このクエストに参加している人だけです（決まる前まで）",
       );
     }
-    return fail(rpcErrorMessage(error.message, "キャンプ場を追加できませんでした"));
+    return failAdd(rpcErrorMessage(error?.message, "キャンプ場を追加できませんでした"));
   }
   refreshQuest(questId);
-  return { ok: true };
+  return { ok: true, id: data.id };
 }
 
 export async function deleteCampsiteCandidate(

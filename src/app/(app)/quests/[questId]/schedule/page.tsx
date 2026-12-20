@@ -7,7 +7,7 @@ import { FormAlert } from "@/components/form/form-parts";
 import { ActionButton } from "@/components/quest/action-button";
 import { AnswerForm } from "@/components/quest/answer-form";
 import { AvailabilityCalendar } from "@/components/quest/availability-calendar";
-import { AddCampsiteForm } from "@/components/quest/campsite-forms";
+import { AddCampsiteForm, CampsiteCard } from "@/components/quest/campsite-forms";
 import { DecideDatesForm } from "@/components/quest/decide-dates-form";
 import { DecidedShare } from "@/components/quest/decided-share";
 import { GuestNotice } from "@/components/quest/guest-notice";
@@ -85,6 +85,8 @@ async function ScheduleContent({ params, searchParams }: Props) {
   const cleared = quest.status === "cleared";
   const hasQuestions = !cleared && (polling || campsiteOpen);
   const myVote = campsites.votes.find((v) => v.userId === user.id)?.candidateId ?? null;
+  // 取り消せる候補：依頼主はすべて、受注した人は自分が出したもの
+  const myCampsites = campsites.candidates.filter((c) => quest.isLeader || c.createdBy === user.id);
 
   return (
     <>
@@ -150,27 +152,19 @@ async function ScheduleContent({ params, searchParams }: Props) {
         !cleared &&
         !quest.campsiteCandidateId &&
         campsites.candidates.length < MAX_CAMPSITES && (
-          <details className="group mt-6 rounded-xl border border-border bg-card">
-            <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-forest-soft text-forest">
-                <MapPin className="size-4" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium text-ink">キャンプ場を提案する</span>
-                <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-                  行ってみたいところを、キャンプ場アンケートの候補に出せます（{MAX_CAMPSITES}
-                  個まで）
-                </span>
-              </span>
-              <ChevronDown
-                className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                aria-hidden
+          <div className="mt-6">
+            <CampsiteCard
+              title="キャンプ場を提案する"
+              description={`行ってみたいところを、キャンプ場アンケートの候補に出せます（${MAX_CAMPSITES}個まで）`}
+              count={myCampsites.length || undefined}
+            >
+              <AddCampsiteForm
+                questId={quest.id}
+                removable={myCampsites}
+                removableTitle={quest.isLeader ? "いまの候補" : "あなたが出した候補"}
               />
-            </summary>
-            <div className="border-t border-border px-4 pt-4 pb-4">
-              <AddCampsiteForm questId={quest.id} />
-            </div>
-          </details>
+            </CampsiteCard>
+          </div>
         )}
 
       {polling && (

@@ -1,13 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { ClipboardPaste, Camera, ExternalLink, Plus, Search } from "lucide-react";
+import {
+  Camera,
+  ChevronDown,
+  ClipboardPaste,
+  ExternalLink,
+  MapPin,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { instagramTagUrl, isNapCampUrl, napSearchUrl } from "@/lib/campsite-link";
-import { addCampsiteCandidate } from "@/app/(app)/quests/actions";
+import { addCampsiteCandidate, deleteCampsiteCandidate } from "@/app/(app)/quests/actions";
 
 const inputClass = "h-11 bg-card px-3 text-base placeholder:text-muted-foreground/55";
 
@@ -206,21 +215,152 @@ function Step({
   );
 }
 
-/** 貼り出した後にキャンプ場の候補を追加する（依頼主・受注した人の提案） */
-export function AddCampsiteForm({ questId }: { questId: string }) {
-  const [pending, startTransition] = useTransition();
+/** キャンプ場の候補を出す欄（押すと開くカード）。依頼書を作る画面と日程・キャンプ場の画面で使う */
+export function CampsiteCard({
+  title,
+  description,
+  count,
+  children,
+}: {
+  title: string;
+  description: string;
+  /** 出した候補の数（閉じていても見えるように見出しに出す） */
+  count?: number;
+  children: ReactNode;
+}) {
   return (
-    <CampsiteInputs
-      disabled={pending}
-      onAdd={(c) =>
-        new Promise((resolve) =>
-          startTransition(async () => {
-            const r = await addCampsiteCandidate(questId, c);
-            if (!r.ok) toast.error(r.error);
-            resolve(r.ok);
-          }),
-        )
-      }
-    />
+    <details className="group rounded-xl border border-border bg-card">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-forest-soft text-forest">
+          <MapPin className="size-4" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2 text-sm font-medium text-ink">
+            {title}
+            {count ? (
+              <span className="rounded-full bg-forest px-2 py-0.5 text-[11px] text-paper">
+                {count}件
+              </span>
+            ) : null}
+          </span>
+          <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+            {description}
+          </span>
+        </span>
+        <ChevronDown
+          className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+          aria-hidden
+        />
+      </summary>
+      <div className="flex flex-col gap-4 border-t border-border px-4 pt-4 pb-4">{children}</div>
+    </details>
+  );
+}
+
+/** 出したキャンプ場の一覧。「取り消す」で候補から外す */
+export function AddedCampsites({
+  title,
+  items,
+  onRemove,
+  disabled,
+}: {
+  title: string;
+  items: { key: string; name: string; url: string | null }[];
+  onRemove: (key: string) => void;
+  disabled?: boolean;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-medium text-muted-foreground">{title}</p>
+      <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-paper/60">
+        {items.map((c) => (
+          <li key={c.key} className="flex items-center gap-3 py-2 pr-2 pl-3">
+            <MapPin className="size-4 shrink-0 text-forest" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-ink">{c.name}</p>
+              {c.url && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {isNapCampUrl(c.url) ? "なっぷのページ" : c.url}
+                </p>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={disabled}
+              className="h-9 shrink-0 text-muted-foreground hover:text-destructive"
+              aria-label={`${c.name}を候補から取り消す`}
+              onClick={() => onRemove(c.key)}
+            >
+              <X aria-hidden />
+              取り消す
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * 貼り出した後にキャンプ場の候補を追加する（依頼主・受注した人の提案）。
+ * 追加した直後の通知から取り消せる。removable に出した候補（依頼主はすべて）を渡すと、一覧から取り消せる
+ */
+export function AddCampsiteForm({
+  questId,
+  removable = [],
+  removableTitle = "あなたが出した候補",
+}: {
+  questId: string;
+  removable?: { id: string; name: string; url: string | null }[];
+  removableTitle?: string;
+}) {
+  const [pending, startTransition] = useTransition();
+
+  const remove = (id: string, name: string, confirm = true) => {
+    if (
+      confirm &&
+      !window.confirm(
+        `「${name}」を候補から取り消します。この候補への投票も消えます。よろしいですか？`,
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const r = await deleteCampsiteCandidate(questId, id);
+      if (r.ok) toast.success(`「${name}」を取り消しました`);
+      else toast.error(r.error);
+    });
+  };
+
+  return (
+    <>
+      <AddedCampsites
+        title={removableTitle}
+        items={removable.map((c) => ({ key: c.id, name: c.name, url: c.url }))}
+        disabled={pending}
+        onRemove={(id) => remove(id, removable.find((c) => c.id === id)?.name ?? "候補")}
+      />
+      <CampsiteInputs
+        disabled={pending}
+        onAdd={(c) =>
+          new Promise((resolve) =>
+            startTransition(async () => {
+              const r = await addCampsiteCandidate(questId, c);
+              if (r.ok) {
+                toast.success(`「${c.name}」を候補に追加しました`, {
+                  action: { label: "取り消す", onClick: () => remove(r.id, c.name, false) },
+                });
+              } else {
+                toast.error(r.error);
+              }
+              resolve(r.ok);
+            }),
+          )
+        }
+      />
+    </>
   );
 }

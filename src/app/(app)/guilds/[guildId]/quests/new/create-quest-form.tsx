@@ -1,12 +1,10 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CalendarCheck, CalendarSearch, MapPin, Sun, Tent, X } from "lucide-react";
-import { CampsiteInputs } from "@/components/quest/campsite-forms";
-import { isNapCampUrl } from "@/lib/campsite-link";
+import { CalendarCheck, CalendarSearch, Sun, Tent } from "lucide-react";
+import { AddedCampsites, CampsiteCard, CampsiteInputs } from "@/components/quest/campsite-forms";
 import { PeriodSlots } from "@/components/quest/period-picker";
 import { FormAlert, SubmitButton, TextAreaField, TextField } from "@/components/form/form-parts";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -101,9 +99,7 @@ export function CreateQuestForm({
                   className={cn("size-5", selected ? "text-forest" : "text-muted-foreground")}
                   aria-hidden
                 />
-                <span className="text-sm font-medium text-ink">
-                  {STAY_LABEL[value]}
-                </span>
+                <span className="text-sm font-medium text-ink">{STAY_LABEL[value]}</span>
                 <span className="text-xs leading-relaxed text-muted-foreground">{body}</span>
               </button>
             );
@@ -211,55 +207,38 @@ export function CreateQuestForm({
         <input type="hidden" name="periods" value={JSON.stringify(periods)} />
       </fieldset>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="text-sm font-medium text-ink">
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium text-ink">
           キャンプ場の候補
-          <span className="ml-1 text-xs font-normal text-muted-foreground">
-            （任意・{MAX_CAMPSITES}つまで）
-          </span>
+          <span className="ml-1 text-xs font-normal text-muted-foreground">（任意）</span>
         </legend>
-        <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
-          候補を入れると、受注した人が行きたいところに 1 人 1
-          票で投票できます。決まっていなければ空のままで大丈夫です。
-        </p>
-        {campsites.length > 0 && (
-          <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
-            {campsites.map((c, i) => (
-              <li key={`${c.name}-${i}`} className="flex items-center gap-3 py-2 pr-2 pl-4">
-                <MapPin className="size-4 shrink-0 text-forest" aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">{c.name}</p>
-                  {c.url && (
-                    <p className="truncate text-xs text-muted-foreground">
-                      {isNapCampUrl(c.url) ? "なっぷのページ" : c.url}
-                    </p>
-                  )}
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`${c.name}を候補から外す`}
-                  onClick={() => setCampsites(campsites.filter((_, j) => j !== i))}
-                >
-                  <X aria-hidden />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {campsites.length < MAX_CAMPSITES && (
-          <CampsiteInputs
-            onAdd={(c) => {
-              if (c.url && !/^https?:\/\/\S+$/.test(c.url)) {
-                window.alert("URL は https:// から入力してください");
-                return false;
-              }
-              setCampsites([...campsites, c]);
-              return true;
-            }}
+        <CampsiteCard
+          title="キャンプ場の候補を出す"
+          description={`候補を入れると、受注した人が 1 人 1 票で投票できます（${MAX_CAMPSITES}つまで）。決まっていなければ空のままで大丈夫です`}
+          count={campsites.length || undefined}
+        >
+          <AddedCampsites
+            title="出した候補"
+            items={campsites.map((c, i) => ({ key: String(i), name: c.name, url: c.url || null }))}
+            onRemove={(key) => setCampsites(campsites.filter((_, j) => String(j) !== key))}
           />
-        )}
+          {campsites.length < MAX_CAMPSITES ? (
+            <CampsiteInputs
+              onAdd={(c) => {
+                if (c.url && !/^https?:\/\/\S+$/.test(c.url)) {
+                  window.alert("URL は https:// から入力してください");
+                  return false;
+                }
+                setCampsites([...campsites, c]);
+                return true;
+              }}
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              候補は{MAX_CAMPSITES}つまでです。貼り出した後は、参加者も合わせて 10 個まで出せます。
+            </p>
+          )}
+        </CampsiteCard>
         {state.fieldErrors?.campsites?.[0] && (
           <p className="text-xs text-destructive">{state.fieldErrors.campsites[0]}</p>
         )}
