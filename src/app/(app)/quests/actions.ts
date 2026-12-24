@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { DateAnswer } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/server";
 import {
+  answerDeadlineSchema,
   campsiteSchema,
   dateAnswerItemSchema,
   dateCandidateSchema,
@@ -67,6 +68,59 @@ export async function updateQuestText(
 }
 
 // ---------------------------------------------------------------------
+// 日程調整の回答の期限（依頼主のみ。RLS でも確認している）
+// ---------------------------------------------------------------------
+
+/** 日本時間の今日（'YYYY-MM-DD'） */
+function todayYmdInJapan(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+/** 期限の日付を確かめる。問題があればメッセージを返す */
+function deadlineError(deadline: string | null): string | null {
+  if (!deadline) return null;
+  const today = todayYmdInJapan();
+  if (deadline < today) return "期限は今日以降の日付にしてください";
+  const limit = new Date(`${today}T00:00:00Z`);
+  limit.setUTCFullYear(limit.getUTCFullYear() + 1);
+  if (deadline > limit.toISOString().slice(0, 10)) return "期限は1年以内の日付にしてください";
+  return null;
+}
+
+/** 期限を決める・変える（null で期限をなくす） */
+export async function setAnswerDeadline(
+  questId: string,
+  deadline: string | null,
+): Promise<ActionResult> {
+  await getCurrentUser();
+  if (!isUuid(questId)) return fail("クエストが見つかりません");
+  const parsed = answerDeadlineSchema.safeParse(deadline);
+  if (!parsed.success) return fail("日付の形式が正しくありません");
+  const invalid = deadlineError(parsed.data);
+  if (invalid) return fail(invalid);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("quests")
+    .update({ answer_deadline: parsed.data })
+    .eq("id", questId)
+    .eq("status", "planning")
+    .select("id");
+  if (error) return fail("保存できませんでした。もう一度お試しください。");
+  if (!data || data.length === 0) {
+    return fail("回答の期限を決められるのは、日程調整中のクエストの依頼主だけです");
+  }
+
+  refreshQuest(questId);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------
 // クエストを貼り出す
 // ---------------------------------------------------------------------
 
@@ -86,6 +140,7 @@ export async function createQuest(
     "endDate",
     "periods",
     "campsites",
+    "answerDeadline",
   ]);
   if (!isUuid(guildId)) return { error: "ギルドが見つかりません", values };
 
@@ -116,6 +171,9 @@ export async function createQuest(
 
   const q = parsed.data;
   const fixed = q.scheduleMode === "fixed";
+  const deadline = fixed ? null : q.answerDeadline;
+  const invalidDeadline = deadlineError(deadline);
+  if (invalidDeadline) return { fieldErrors: { answerDeadline: [invalidDeadline] }, values };
   const dayTrip = q.stayType === "day";
   const supabase = await createClient();
   const { data: questId, error } = await supabase.rpc("create_quest", {
@@ -132,6 +190,10 @@ export async function createQuest(
   });
   if (error || !questId) {
     return { error: "クエストを貼り出せませんでした。もう一度お試しください。", values };
+  }
+  if (deadline) {
+    // 期限は作ったあとに入れる（失敗しても、クエストは貼り出せているので先へ進む）
+    await supabase.from("quests").update({ answer_deadline: deadline }).eq("id", questId);
   }
 
   revalidatePath(`/guilds/${guildId}`);

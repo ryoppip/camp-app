@@ -5,10 +5,12 @@ import { Check, ChevronDown, ExternalLink, MapPin, Swords, Trash2 } from "lucide
 import { UserAvatar } from "@/components/app/user-avatar";
 import { FormAlert } from "@/components/form/form-parts";
 import { ActionButton } from "@/components/quest/action-button";
+import { AnswerDeadlineForm } from "@/components/quest/answer-deadline";
 import { AnswerForm } from "@/components/quest/answer-form";
 import { AvailabilityCalendar } from "@/components/quest/availability-calendar";
 import { AddCampsiteForm, CampsiteCard } from "@/components/quest/campsite-forms";
 import { DecideDatesForm } from "@/components/quest/decide-dates-form";
+import { DeadlineNote } from "@/components/quest/deadline-note";
 import { DecidedShare } from "@/components/quest/decided-share";
 import { GuestNotice } from "@/components/quest/guest-notice";
 import { AddPeriodForm } from "@/components/quest/period-picker";
@@ -38,7 +40,7 @@ import {
   type CandidateTally,
 } from "@/lib/schedule";
 import { isNapCampUrl } from "@/lib/campsite-link";
-import { recruitLabel } from "@/lib/quest";
+import { activeDeadline, recruitLabel } from "@/lib/quest";
 import { buildScheduleView, type ScheduleView } from "@/lib/schedule-view";
 import { todayInJapan } from "@/lib/today";
 import {
@@ -87,6 +89,8 @@ async function ScheduleContent({ params, searchParams }: Props) {
   const myVote = campsites.votes.find((v) => v.userId === user.id)?.candidateId ?? null;
   // 取り消せる候補：依頼主はすべて、受注した人は自分が出したもの
   const myCampsites = campsites.candidates.filter((c) => quest.isLeader || c.createdBy === user.id);
+  const deadline = activeDeadline(quest);
+  const today = toYmdString(await todayInJapan());
 
   return (
     <>
@@ -100,6 +104,8 @@ async function ScheduleContent({ params, searchParams }: Props) {
       )}
 
       {!polling && <DecidedCard quest={quest} isGuest={user.isGuest} campsites={campsites} />}
+
+      {deadline && <DeadlineNote deadline={deadline} today={today} className="mt-6" />}
 
       {hasQuestions && (
         <Section
@@ -190,6 +196,7 @@ async function ScheduleContent({ params, searchParams }: Props) {
                 questTitle={quest.title}
                 path={quest.invitePath}
                 names={view.unansweredMembers.map((m) => m.displayName)}
+                deadline={deadline}
               />
             </Section>
           )}
@@ -595,6 +602,19 @@ async function LeaderTools({
           />
         </div>
       )}
+
+      <div>
+        <h3 className="text-sm font-medium text-ink">回答の期限</h3>
+        <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
+          「この日までに答えてね」という目安です。みんなの画面と LINE
+          の文面に出ます。過ぎても回答はできます。
+        </p>
+        <AnswerDeadlineForm
+          questId={quest.id}
+          initial={quest.answerDeadline}
+          today={toYmdString(today)}
+        />
+      </div>
 
       {polling && (
         <div>

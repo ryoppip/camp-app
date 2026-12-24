@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { CalendarCheck, CalendarSearch, Sun, Tent } from "lucide-react";
+import { DeadlineChoices } from "@/components/quest/answer-deadline";
 import { AddedCampsites, CampsiteCard, CampsiteInputs } from "@/components/quest/campsite-forms";
 import { PeriodSlots } from "@/components/quest/period-picker";
 import { FormAlert, SubmitButton, TextAreaField, TextField } from "@/components/form/form-parts";
@@ -9,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { STAY_LABEL, type ScheduleMode, type StayType } from "@/lib/quest";
-import { PRESET_PERIODS, type PeriodDraft, type YMD } from "@/lib/schedule";
+import { PRESET_PERIODS, toYmdString, type PeriodDraft, type YMD } from "@/lib/schedule";
 import type { FormState } from "@/lib/validators";
 import { createQuest } from "@/app/(app)/quests/actions";
 
@@ -61,6 +62,7 @@ export function CreateQuestForm({
   const [campsites, setCampsites] = useState<{ name: string; url: string }[]>([]);
   const [startDate, setStartDate] = useState(state.values?.startDate ?? "");
   const [endDate, setEndDate] = useState(state.values?.endDate ?? "");
+  const [deadline, setDeadline] = useState(state.values?.answerDeadline ?? "");
 
   return (
     <form action={formAction} className="flex flex-col gap-6" noValidate>
@@ -205,6 +207,22 @@ export function CreateQuestForm({
           <p className="text-xs text-destructive">{state.fieldErrors.periods[0]}</p>
         )}
         <input type="hidden" name="periods" value={JSON.stringify(periods)} />
+      </fieldset>
+
+      <fieldset className={cn("flex flex-col gap-2", mode === "fixed" && "hidden")}>
+        <legend className="mb-1 text-sm font-medium text-ink">
+          回答の期限
+          <span className="ml-1 text-xs font-normal text-muted-foreground">（任意）</span>
+        </legend>
+        <p className="-mt-1 mb-1 text-xs leading-relaxed text-muted-foreground">
+          「この日までに答えてね」という目安です。画面と LINE
+          の文面に出ます。過ぎても回答はできます。
+        </p>
+        <DeadlineChoices today={toYmdString(today)} value={deadline} onChange={setDeadline} />
+        {state.fieldErrors?.answerDeadline?.[0] && (
+          <p className="text-xs text-destructive">{state.fieldErrors.answerDeadline[0]}</p>
+        )}
+        <input type="hidden" name="answerDeadline" value={mode === "fixed" ? "" : deadline} />
       </fieldset>
 
       <fieldset className="flex flex-col gap-2">

@@ -451,3 +451,31 @@ export function isDayOff(date: string): boolean {
   const w = weekdayOf(date);
   return w === 0 || w === 6 || holidaysOf(parseYmd(date).y).has(date);
 }
+
+// ---------------------------------------------------------------------
+// 日程調整の回答の期限（目安。過ぎても回答はできる）
+// ---------------------------------------------------------------------
+
+/** 期限を選ぶときの早見（今日から何日後か） */
+export const DEADLINE_PRESETS = [
+  { days: 3, label: "3日後" },
+  { days: 7, label: "1週間後" },
+  { days: 14, label: "2週間後" },
+] as const;
+
+/** 期限まであと何日か（今日が期限なら 0、過ぎていればマイナス） */
+export function daysUntil(today: string, deadline: string): number {
+  const diff = toUtc(parseYmd(deadline)).getTime() - toUtc(parseYmd(today)).getTime();
+  return Math.round(diff / 86_400_000);
+}
+
+/** 画面に出す期限の文（「12/28(月)までに回答してね（あと4日）」など） */
+export function deadlineText(deadline: string, today: string): { text: string; past: boolean } {
+  const left = daysUntil(today, deadline);
+  const day = formatDay(deadline);
+  if (left < 0) {
+    return { text: `回答の期限（${day}）を過ぎました。まだの人も今から回答できます`, past: true };
+  }
+  if (left === 0) return { text: `今日 ${day} が回答の期限です`, past: false };
+  return { text: `${day}までに回答してね（あと${left}日）`, past: false };
+}

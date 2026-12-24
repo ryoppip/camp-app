@@ -122,6 +122,7 @@ export type Database = {
           end_date: string | null;
           campsite_candidate_id: string | null;
           is_day_trip: boolean;
+          answer_deadline: string | null;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -141,6 +142,7 @@ export type Database = {
           end_date?: string | null;
           campsite_candidate_id?: string | null;
           is_day_trip?: boolean;
+          answer_deadline?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -160,6 +162,7 @@ export type Database = {
           end_date?: string | null;
           campsite_candidate_id?: string | null;
           is_day_trip?: boolean;
+          answer_deadline?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;

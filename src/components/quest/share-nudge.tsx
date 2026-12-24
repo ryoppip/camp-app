@@ -3,6 +3,17 @@
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { daysUntil, formatDay } from "@/lib/schedule";
+
+/** 日本時間の今日（'YYYY-MM-DD'） */
+function todayInJapan(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
 
 /**
  * LINE で仲間に知らせる・文面をコピーする。
@@ -19,6 +30,7 @@ export function ShareNudge({
   path,
   names = [],
   details = [],
+  deadline = null,
 }: {
   kind: "recruit" | "answer" | "decided" | "prepared" | "money" | "settle";
   questTitle: string;
@@ -28,14 +40,23 @@ export function ShareNudge({
   names?: string[];
   /** decided・prepared のとき、文面に入れる行（日程・場所・参加者、担当ごとの持ち物） */
   details?: string[];
+  /** recruit・answer のとき、日程調整の回答の期限（'YYYY-MM-DD'） */
+  deadline?: string | null;
 }) {
   const message = () => {
     const url = `${window.location.origin}${path}`;
+    const left = deadline ? daysUntil(todayInJapan(), deadline) : null;
     // 友達に送る文面なので、くだけた言い方にする（アプリの用語は使わない）
     if (kind === "recruit") {
-      return [`「${questTitle}」に行こう！🏕️`, "", "下のリンクから予定を合わせよう⛺", url].join(
-        "\n",
-      );
+      return [
+        `「${questTitle}」に行こう！🏕️`,
+        "",
+        "下のリンクから予定を合わせよう⛺",
+        ...(deadline && left !== null && left >= 0
+          ? [`📅 ${formatDay(deadline)}までに行ける日を入れてね`]
+          : []),
+        url,
+      ].join("\n");
     }
     if (kind === "decided") {
       return [
@@ -80,6 +101,15 @@ export function ShareNudge({
     }
     return [
       `「${questTitle}」の予定を合わせています🙏`,
+      ...(deadline && left !== null
+        ? [
+            left < 0
+              ? `📅 回答の期限（${formatDay(deadline)}）を過ぎちゃったので、早めにお願い！`
+              : left === 0
+                ? `📅 今日 ${formatDay(deadline)} が回答の期限だよ！`
+                : `📅 ${formatDay(deadline)}までに回答してね（あと${left}日）`,
+          ]
+        : []),
       ...(names.length > 0 ? [`（まだの人：${names.join("、")}）`] : []),
       "",
       "下のリンクから行ける日を入れてね⛺",

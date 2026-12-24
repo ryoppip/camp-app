@@ -23,8 +23,10 @@ import {
   type CampsiteVote,
   type QuestDetail,
 } from "@/lib/data/quests";
-import { QUEST_STAGES, recruitLabel, STAY_LABEL, stayOf } from "@/lib/quest";
-import { formatDecided, formatNights, formatRange } from "@/lib/schedule";
+import { activeDeadline, QUEST_STAGES, recruitLabel, STAY_LABEL, stayOf } from "@/lib/quest";
+import { formatDecided, formatNights, formatRange, toYmdString } from "@/lib/schedule";
+import { todayInJapan } from "@/lib/today";
+import { DeadlineNote } from "@/components/quest/deadline-note";
 import { buildScheduleView, type ScheduleView } from "@/lib/schedule-view";
 import { getQuestItems } from "@/lib/data/items";
 import { getQuestSite } from "@/lib/data/sites";
@@ -58,6 +60,8 @@ async function QuestContent({ params, searchParams }: Props) {
 
   const poll = quest.scheduleMode === "poll";
   const cleared = quest.status === "cleared";
+  const deadline = activeDeadline(quest);
+  const today = deadline ? toYmdString(await todayInJapan()) : "";
   const [schedule, campsites, items, site, photos, notes, money] = await Promise.all([
     poll ? getSchedule(quest.id) : null,
     getCampsitePoll(quest.id),
@@ -81,7 +85,12 @@ async function QuestContent({ params, searchParams }: Props) {
           <FormAlert tone="success">
             掲示板にクエストを貼り出しました。ギルドの仲間に知らせましょう。
           </FormAlert>
-          <ShareNudge kind="recruit" questTitle={quest.title} path={quest.invitePath} />
+          <ShareNudge
+            kind="recruit"
+            questTitle={quest.title}
+            path={quest.invitePath}
+            deadline={deadline}
+          />
         </div>
       )}
 
@@ -114,7 +123,12 @@ async function QuestContent({ params, searchParams }: Props) {
               )}
             </>
           ) : (
-            view && <NextAction quest={quest} view={view} href={schedulePath} />
+            view && (
+              <>
+                <NextAction quest={quest} view={view} href={schedulePath} />
+                {deadline && <DeadlineNote deadline={deadline} today={today} className="mt-3" />}
+              </>
+            )
           )}
 
           {view && quest.status === "planning" && view.candidates.length > 0 && (
@@ -173,7 +187,12 @@ async function QuestContent({ params, searchParams }: Props) {
                 <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
                   リンクを開いた人は、登録しなくても名前を入れるだけで参加できます。参加するとギルドにも入ります。
                 </p>
-                <ShareNudge kind="recruit" questTitle={quest.title} path={quest.invitePath} />
+                <ShareNudge
+                  kind="recruit"
+                  questTitle={quest.title}
+                  path={quest.invitePath}
+                  deadline={deadline}
+                />
               </Section>
             )}
 

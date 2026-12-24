@@ -139,6 +139,8 @@ export type QuestDetail = QuestSummary & {
   invitePath: string;
   /** 決まったキャンプ場の候補 ID（未定なら null） */
   campsiteCandidateId: string | null;
+  /** 日程調整の回答の期限（YYYY-MM-DD。決めていなければ null） */
+  answerDeadline: string | null;
 };
 
 /**
@@ -153,7 +155,7 @@ export const getQuest = cache(
     const { data, error } = await supabase
       .from("quests")
       .select(
-        `${SUMMARY_COLUMNS.replace("guilds ( name )", "guilds ( name, invite_code )")}, description, schedule_step, selected_period_id, campsite_candidate_id`,
+        `${SUMMARY_COLUMNS.replace("guilds ( name )", "guilds ( name, invite_code )")}, description, schedule_step, selected_period_id, campsite_candidate_id, answer_deadline`,
       )
       .eq("id", questId)
       .maybeSingle();
@@ -166,6 +168,7 @@ export const getQuest = cache(
       schedule_step: number;
       selected_period_id: string | null;
       campsite_candidate_id: string | null;
+      answer_deadline: string | null;
     };
     const summary = toSummary(row, userId);
     const me = summary.members.find((m) => m.userId === userId) ?? null;
@@ -187,6 +190,7 @@ export const getQuest = cache(
       isGuildOwner: membership?.role === "owner",
       invitePath: `/q/${row.id}/${row.guilds?.invite_code ?? ""}`,
       campsiteCandidateId: row.campsite_candidate_id,
+      answerDeadline: row.answer_deadline,
     };
   },
 );

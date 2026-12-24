@@ -45,3 +45,12 @@ export function recruitLabel(q: {
   if (q.capacity !== null && q.memberCount >= q.capacity) return { label: "満員", open: false };
   return { label: "受付中", open: true };
 }
+
+/** いま有効な回答の期限（日程調整中のときだけ。決めていなければ null） */
+export function activeDeadline(q: {
+  scheduleMode: ScheduleMode;
+  status: QuestStatus;
+  answerDeadline: string | null;
+}): string | null {
+  return q.scheduleMode === "poll" && q.status === "planning" ? q.answerDeadline : null;
+}

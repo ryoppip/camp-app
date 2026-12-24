@@ -192,6 +192,12 @@ const questTextFields = {
     .transform((v) => (v ? v : undefined)),
 };
 
+/** 日程調整の回答の期限（空なら期限なし） */
+export const answerDeadlineSchema = ymd
+  .or(z.literal(""))
+  .nullish()
+  .transform((v) => (v ? v : null));
+
 /** クエスト名と依頼内容（貼り出した後に直すとき） */
 export const questTextSchema = z.object(questTextFields);
 
@@ -217,6 +223,8 @@ export const questSchema = z
     endDate: ymd.or(z.literal("")).optional(),
     periods: z.array(datedPeriodSchema).max(5, "日程の候補は5つまでです"),
     campsites: z.array(campsiteSchema).max(5, "キャンプ場の候補は5つまでです"),
+    /** 日程調整の回答の期限（空なら決めない） */
+    answerDeadline: answerDeadlineSchema,
   })
   .superRefine((q, ctx) => {
     if (q.scheduleMode === "poll" && q.periods.length === 0) {
