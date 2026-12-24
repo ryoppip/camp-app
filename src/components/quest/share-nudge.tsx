@@ -51,7 +51,7 @@ export function ShareNudge({
       return [
         `「${questTitle}」に行こう！🏕️`,
         "",
-        "下のリンクから予定を合わせよう⛺",
+        "下のリンクから予定を合わせよう",
         ...(deadline && left !== null && left >= 0
           ? [`📅 ${formatDay(deadline)}までに行ける日を入れてね`]
           : []),
